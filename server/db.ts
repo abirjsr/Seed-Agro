@@ -200,15 +200,19 @@ export async function initDatabase() {
       );
     `);
 
-    // Check if initial seeding is needed or old mock data needs replacement
+    // Check if initial seeding is needed or legacy short mock data (e.g. prod-1..prod-999) needs replacement
     const countCheck = await client.query('SELECT COUNT(*) as count FROM products');
-    const oldMockCheck = await client.query("SELECT COUNT(*) as count FROM products WHERE id LIKE 'prod-%'");
+    const oldMockCheck = await client.query("SELECT COUNT(*) as count FROM products WHERE id ~ '^prod-[0-9]{1,3}$'");
     
     if (parseInt(countCheck.rows[0].count, 10) === 0 || parseInt(oldMockCheck.rows[0].count, 10) > 0) {
       console.log('[Neon PostgreSQL] Populating real seed catalog records in database...');
       await seedDatabase(client);
     } else {
       console.log(`[Neon PostgreSQL] Database populated with ${countCheck.rows[0].count} real seed products.`);
+      await client.query(
+        `UPDATE company_profile SET name = $1 WHERE id = 'company-main' AND name IN ('AGRO SEED TRADERS & CO.', 'AGROSEED BIO-GENOMICS & SEED CO.')`,
+        [DEFAULT_COMPANY.name]
+      );
     }
 
   } finally {

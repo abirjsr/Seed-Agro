@@ -71,7 +71,7 @@ export const BonusModal: React.FC<BonusModalProps> = ({
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-semibold text-[#1C1C1E] mb-1">
               Bonus Amount (৳) *
@@ -129,11 +129,11 @@ export const BonusModal: React.FC<BonusModalProps> = ({
           />
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/[0.06]">
-          <AppleButton variant="outline" type="button" onClick={onClose}>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 sm:gap-3 pt-3 border-t border-black/[0.06]">
+          <AppleButton variant="outline" type="button" onClick={onClose} className="w-full sm:w-auto justify-center">
             Cancel
           </AppleButton>
-          <AppleButton variant="primary" type="submit">
+          <AppleButton variant="primary" type="submit" className="w-full sm:w-auto justify-center">
             Award Bonus
           </AppleButton>
         </div>

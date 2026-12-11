@@ -215,9 +215,9 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
       {/* Stock Adjustments Audit Log Accordion (if open) */}
       {showAdjustmentLog && (
         <AppleCard padding="md" className="border-l-4 border-l-[#007AFF]">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h4 className="text-xs font-bold text-[#1C1C1E] uppercase tracking-wider flex items-center gap-1.5">
-              <History className="w-4 h-4 text-[#007AFF]" />
+              <History className="w-4 h-4 text-[#007AFF] shrink-0" />
               <span>Recent Inventory Stock Adjustments & Yield Logs</span>
             </h4>
             <span className="text-[11px] text-[#8E8E93]">{stockAdjustments.length} total entries</span>
@@ -225,9 +225,9 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
 
           <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
             {stockAdjustments.slice(0, 8).map((adj) => (
-              <div key={adj.id} className="p-2.5 rounded-xl bg-[#F9F9FB] border border-black/[0.04] text-xs flex items-center justify-between gap-3">
+              <div key={adj.id} className="p-2.5 rounded-xl bg-[#F9F9FB] border border-black/[0.04] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-[#1C1C1E] truncate">{adj.productName} ({adj.subProductName})</span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
                       adj.type.includes('import') || adj.type.includes('harvest') || adj.type === 'stock_in'
@@ -237,11 +237,11 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
                       {adj.type.replace('_', ' ').toUpperCase()}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#8E8E93] truncate mt-0.5">
+                  <p className="text-[11px] text-[#8E8E93] mt-0.5 break-words">
                     {adj.reason} • Adjusted by: {adj.adjustedBy} • {adj.date}
                   </p>
                 </div>
-                <div className="text-right shrink-0">
+                <div className="flex sm:block items-center justify-between text-left sm:text-right shrink-0">
                   <span className={`font-bold block ${
                     adj.newStock > adj.previousStock ? 'text-[#34C759]' : 'text-[#FF3B30]'
                   }`}>
@@ -288,8 +288,99 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
             </AppleButton>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+          <>
+            {/* Mobile Card View */}
+            <div className="md:hidden divide-y divide-black/[0.06]">
+              {filteredProducts.map((prod) => {
+                const isLowStock = prod.stockQuantity <= prod.minStockAlert;
+                return (
+                  <div key={prod.id} className="p-4 space-y-3 bg-white">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-[#1C1C1E] leading-snug">{prod.name}</div>
+                        <div className="text-xs text-[#007AFF] font-medium">{prod.subProductName}</div>
+                        <div className="text-[11px] text-[#8E8E93] mt-0.5">{prod.category}</div>
+                      </div>
+                      <Badge 
+                        variant={prod.type === 'imported' ? 'blue' : 'green'} 
+                        size="sm"
+                        icon={prod.type === 'imported' ? <Globe className="w-3 h-3" /> : <Sprout className="w-3 h-3" />}
+                      >
+                        {prod.type === 'imported' ? 'Imported' : 'Own Farm'}
+                      </Badge>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 p-2.5 rounded-xl bg-[#F9F9FB] text-xs">
+                      <div>
+                        <span className="text-[10px] text-[#8E8E93] uppercase block">In Stock</span>
+                        <span className={`font-bold text-sm ${isLowStock ? 'text-[#FF3B30]' : 'text-[#1C1C1E]'}`}>
+                          {prod.stockQuantity.toLocaleString()} {prod.unit}
+                        </span>
+                        {isLowStock && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#FF9500] ml-1.5">
+                            <AlertTriangle className="w-3 h-3" /> Low
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] text-[#8E8E93] uppercase block">Selling Price</span>
+                        <span className="font-bold text-sm text-[#1C1C1E]">{formatTaka(prod.sellingPrice)}</span>
+                        <span className="block text-[10px] text-[#8E8E93]">Cost: {formatTaka(prod.costPrice)}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#636366]">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <code className="text-[10px] font-mono bg-black/[0.05] px-1.5 py-0.5 rounded text-[#1C1C1E]">
+                          {prod.batchNumber}
+                        </code>
+                        <span className="truncate">{prod.originOrSupplier}</span>
+                      </div>
+                      <span className="text-[#34C759] font-semibold shrink-0">{prod.germinationRate}% Germ.</span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-black/[0.04]">
+                      <button
+                        onClick={() => handleOpenStockUpdate(prod)}
+                        className="px-3 py-1.5 rounded-xl bg-black/5 hover:bg-[#007AFF] hover:text-white text-[#1C1C1E] text-xs font-semibold transition-all cursor-pointer"
+                      >
+                        ± Update Stock
+                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => onOpenNewSaleForProduct(prod)}
+                          title="Sell this seed product"
+                          className="p-2 rounded-xl bg-[#007AFF]/10 text-[#007AFF] hover:bg-[#007AFF] hover:text-white transition-colors cursor-pointer"
+                        >
+                          <ShoppingCart className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setEditingProduct(prod);
+                            setIsProductModalOpen(true);
+                          }}
+                          title="Edit specifications"
+                          className="p-2 rounded-xl bg-black/5 text-[#636366] hover:bg-black/10 hover:text-[#1C1C1E] transition-colors cursor-pointer"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteProduct(prod)}
+                          title="Delete seed product"
+                          className="p-2 rounded-xl bg-[#FF3B30]/10 text-[#FF3B30] hover:bg-[#FF3B30] hover:text-white transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-black/[0.06] bg-[#F9F9FB] text-[#8E8E93] font-semibold">
                   <th className="py-3 px-4">Product & Variety</th>
@@ -425,7 +516,8 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </AppleCard>
 

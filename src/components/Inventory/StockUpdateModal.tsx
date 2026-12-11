@@ -109,7 +109,7 @@ export const StockUpdateModal: React.FC<StockUpdateModalProps> = ({
           <label className="block text-xs font-semibold text-[#1C1C1E] mb-1.5">
             Adjustment Operation *
           </label>
-          <div className="grid grid-cols-2 gap-2 p-1 bg-[#F2F2F7] rounded-xl">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 bg-[#F2F2F7] rounded-xl">
             <button
               type="button"
               onClick={() => {
@@ -213,13 +213,14 @@ export const StockUpdateModal: React.FC<StockUpdateModalProps> = ({
           />
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/[0.06]">
-          <AppleButton variant="outline" type="button" onClick={onClose}>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 sm:gap-3 pt-3 border-t border-black/[0.06]">
+          <AppleButton variant="outline" type="button" onClick={onClose} className="w-full sm:w-auto justify-center">
             Cancel
           </AppleButton>
           <AppleButton 
             variant={actionType === 'add' ? 'success' : 'danger'} 
             type="submit"
+            className="w-full sm:w-auto justify-center"
           >
             {actionType === 'add' ? `Confirm Add (+${quantity} ${product.unit})` : `Confirm Deduct (-${quantity} ${product.unit})`}
           </AppleButton>

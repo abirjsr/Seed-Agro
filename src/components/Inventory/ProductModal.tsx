@@ -114,7 +114,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           <label className="block text-xs font-semibold text-[#1C1C1E] mb-1.5">
             Seed Production Classification *
           </label>
-          <div className="grid grid-cols-2 gap-2 p-1 bg-[#F2F2F7] rounded-xl border border-black/[0.04]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 bg-[#F2F2F7] rounded-xl border border-black/[0.04]">
             <button
               type="button"
               onClick={() => {
@@ -380,11 +380,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-black/[0.06]">
-          <AppleButton variant="outline" type="button" onClick={onClose}>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 sm:gap-3 pt-4 border-t border-black/[0.06]">
+          <AppleButton variant="outline" type="button" onClick={onClose} className="w-full sm:w-auto justify-center">
             Cancel
           </AppleButton>
-          <AppleButton variant="primary" type="submit">
+          <AppleButton variant="primary" type="submit" className="w-full sm:w-auto justify-center">
             {initialProduct ? 'Update Product' : 'Save & Register Seed Product'}
           </AppleButton>
         </div>

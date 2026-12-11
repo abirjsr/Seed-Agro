@@ -109,6 +109,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
             setIsModalOpen(true);
           }}
           icon={<Plus className="w-4 h-4" />}
+          className="w-full sm:w-auto justify-center"
         >
           Add Customer / Capture Lead
         </AppleButton>
@@ -145,8 +146,96 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
             </AppleButton>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+          <>
+            {/* Mobile Card View */}
+            <div className="md:hidden divide-y divide-black/[0.06]">
+              {filteredCustomers.map((cust) => (
+                <div key={cust.id} className="p-4 space-y-2.5 bg-white">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm text-[#1C1C1E]">{cust.name}</div>
+                      {cust.companyName && (
+                        <div className="text-xs text-[#636366] font-medium flex items-center gap-1 mt-0.5">
+                          <Building2 className="w-3 h-3 text-[#8E8E93] shrink-0" />
+                          <span className="truncate">{cust.companyName}</span>
+                        </div>
+                      )}
+                      <div className="text-[11px] text-[#8E8E93] mt-0.5">{cust.customerType}</div>
+                    </div>
+                    <Badge
+                      variant={
+                        cust.leadStatus === 'Active Customer' ? 'green' :
+                        cust.leadStatus === 'Quotation Sent' ? 'blue' :
+                        cust.leadStatus === 'Contacted' ? 'purple' :
+                        cust.leadStatus === 'New Lead' ? 'orange' : 'gray'
+                      }
+                      size="sm"
+                      dot={cust.leadStatus === 'New Lead'}
+                    >
+                      {cust.leadStatus}
+                    </Badge>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-[#F9F9FB] space-y-1 text-xs">
+                    {cust.phone && (
+                      <div className="text-[#1C1C1E] flex items-center gap-1.5">
+                        <Phone className="w-3 h-3 text-[#8E8E93] shrink-0" />
+                        <span>{cust.phone}</span>
+                      </div>
+                    )}
+                    {cust.email && (
+                      <div className="text-[#636366] flex items-center gap-1.5">
+                        <Mail className="w-3 h-3 text-[#8E8E93] shrink-0" />
+                        <span className="truncate">{cust.email}</span>
+                      </div>
+                    )}
+                    {(cust.city || cust.state) && (
+                      <div className="text-[#636366] flex items-center gap-1.5">
+                        <MapPin className="w-3 h-3 text-[#8E8E93] shrink-0" />
+                        <span>{[cust.city, cust.state, cust.zipCode].filter(Boolean).join(', ')}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <div>
+                      <span className="text-sm font-bold text-[#1C1C1E]">{formatTaka(cust.totalSpent)}</span>
+                      <span className="block text-[10px] text-[#8E8E93]">{cust.totalOrdersCount} orders placed</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => onOpenNewSaleForCustomer(cust)}
+                        title="Create new seed sale for this customer"
+                        className="p-2 rounded-xl bg-[#007AFF]/10 text-[#007AFF] hover:bg-[#007AFF] hover:text-white transition-colors cursor-pointer"
+                      >
+                        <ShoppingCart className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => {
+                          setEditingCustomer(cust);
+                          setIsModalOpen(true);
+                        }}
+                        title="Edit customer details"
+                        className="p-2 rounded-xl bg-black/5 text-[#636366] hover:bg-black/10 hover:text-[#1C1C1E] transition-colors cursor-pointer"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(cust)}
+                        title="Delete customer record"
+                        className="p-2 rounded-xl bg-[#FF3B30]/10 text-[#FF3B30] hover:bg-[#FF3B30] hover:text-white transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-black/[0.06] bg-[#F9F9FB] text-[#8E8E93] font-semibold">
                   <th className="py-3 px-4">Customer Name & Company</th>
@@ -275,7 +364,8 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </AppleCard>
 

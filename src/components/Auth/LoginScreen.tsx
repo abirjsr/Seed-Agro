@@ -72,23 +72,25 @@ export const LoginScreen: React.FC = () => {
       <div className="absolute -bottom-40 left-1/3 w-96 h-96 rounded-full bg-amber-300/15 blur-3xl pointer-events-none" />
 
       {/* Top Brand Bar */}
-      <header className="relative z-10 w-full max-w-7xl mx-auto px-6 py-6 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#34C759] to-[#30D158] flex items-center justify-center shadow-md shadow-emerald-500/20 text-white">
-            <Sprout className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-base font-bold tracking-tight text-[#1C1C1E] flex items-center gap-2">
-              <span>Sujala Seeds Enterprise CRM</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+      <header className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <img
+            src="/assets/aistudio/IMG-20261009-WA0000_7f6c8d89.jpg"
+            alt="সুজলা সীড ফার্ম (SUJOLA SEED FARM)"
+            className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover shadow-md border border-amber-200/80 bg-white shrink-0"
+          />
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-bold tracking-tight text-[#1C1C1E] flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="truncate">সুজলা সীড ফার্ম ( SUJOLA SEED FARM )</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 shrink-0">
                 PostgreSQL Live
               </span>
             </h1>
-            <p className="text-xs text-gray-500 font-medium">Authorized Seed Management & Billing Portal</p>
+            <p className="text-[11px] sm:text-xs text-gray-500 font-medium truncate">Authorized Seed Management & Billing Portal</p>
           </div>
         </div>
 
-        <div className="hidden sm:flex items-center gap-2 text-xs text-gray-500">
+        <div className="hidden sm:flex items-center gap-2 text-xs text-gray-500 shrink-0">
           <ShieldCheck className="w-4 h-4 text-[#34C759]" />
           <span>Restricted Single-Tenant Access</span>
         </div>

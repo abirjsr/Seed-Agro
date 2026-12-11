@@ -123,16 +123,16 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
           className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden"
         >
           {/* Header Bar */}
-          <div className="px-6 pt-6 pb-4 flex items-center justify-between border-b border-gray-100 bg-gray-50/50">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+          <div className="px-4 sm:px-6 pt-5 sm:pt-6 pb-4 flex items-center justify-between gap-2 border-b border-gray-100 bg-gray-50/50">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
                 <ShieldCheck className="w-5 h-5" />
               </div>
-              <div>
-                <h3 className="text-base font-bold text-gray-900 tracking-tight">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-gray-900 tracking-tight truncate">
                   Google OTP Security Verification
                 </h3>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 truncate">
                   {step === 'request' && 'Send 6-digit code to authorized Gmail'}
                   {step === 'verify' && 'Enter OTP & set your new password'}
                   {step === 'success' && 'Password successfully updated'}
@@ -141,13 +141,13 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
             </div>
             <button
               onClick={handleClose}
-              className="p-1.5 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition-colors"
+              className="p-1.5 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition-colors shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             {(localError || authError) && (
               <div className="mb-4 p-3 rounded-2xl bg-red-50 border border-red-200/80 flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
@@ -210,12 +210,12 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
             {step === 'verify' && (
               <form onSubmit={handleVerifyAndReset} className="space-y-4">
                 {/* Visual OTP Banner Notification */}
-                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5">
+                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
                     <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-xs font-bold text-emerald-900">Google OTP Code Dispatched</p>
-                      <p className="text-[11px] text-emerald-700">
+                      <p className="text-[11px] text-emerald-700 break-all sm:break-normal">
                         Check <span className="font-semibold">{AUTHORIZED_EMAIL}</span> inbox.
                       </p>
                       {demoDispatchedOtp && (
@@ -229,7 +229,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setOtp(demoDispatchedOtp)}
-                      className="px-2 py-1 text-[10px] font-bold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors shadow-2xs shrink-0 cursor-pointer"
+                      className="px-2.5 py-1.5 text-[10px] font-bold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors shadow-2xs shrink-0 self-start sm:self-auto cursor-pointer"
                     >
                       Autofill OTP
                     </button>

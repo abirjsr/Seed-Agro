@@ -47,7 +47,10 @@ interface DataContextType {
 
   // Invoices & Sales
   invoices: InvoiceDetails[];
-  createSaleInvoice: (invoiceData: Omit<InvoiceDetails, 'id' | 'createdAt'>) => { success: boolean; invoice?: InvoiceDetails; error?: string };
+  createSaleInvoice: (
+    invoiceData: Omit<InvoiceDetails, 'id' | 'createdAt'>,
+    newCustomerData?: Omit<CustomerLead, 'id' | 'createdAt' | 'totalOrdersCount' | 'totalSpent'>
+  ) => Promise<{ success: boolean; invoice?: InvoiceDetails; error?: string }>;
   updateInvoiceStatus: (id: string, status: InvoiceDetails['paymentStatus'], paidAmount?: number) => void;
   deleteInvoice: (id: string) => void;
 
@@ -125,7 +128,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [company, setCompany] = useState<CompanyProfile>(() => {
     const saved = localStorage.getItem(`${LOCAL_STORAGE_KEY}_company`);
-    return saved ? JSON.parse(saved) : DEFAULT_COMPANY;
+    if (saved) {
+      const parsed: CompanyProfile = JSON.parse(saved);
+      if (parsed.name === 'AGRO SEED TRADERS & CO.' || parsed.name === 'AGROSEED BIO-GENOMICS & SEED CO.') {
+        return { ...parsed, name: DEFAULT_COMPANY.name };
+      }
+      return parsed;
+    }
+    return DEFAULT_COMPANY;
   });
 
   const [dbStatus, setDbStatus] = useState<DatabaseStatus>({
@@ -146,14 +156,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       const data = await response.json();
       if (data.success && data.data) {
-        if (data.data.products?.length) setProducts(data.data.products);
-        if (data.data.stockAdjustments) setStockAdjustments(data.data.stockAdjustments);
-        if (data.data.customers?.length) setCustomers(data.data.customers);
-        if (data.data.invoices?.length) setInvoices(data.data.invoices);
-        if (data.data.employees?.length) setEmployees(data.data.employees);
-        if (data.data.salaryPayments?.length) setSalaryPayments(data.data.salaryPayments);
-        if (data.data.earlySalaryAdvances?.length) setEarlySalaryAdvances(data.data.earlySalaryAdvances);
-        if (data.data.bonuses?.length) setBonuses(data.data.bonuses);
+        if (Array.isArray(data.data.products)) setProducts(data.data.products);
+        if (Array.isArray(data.data.stockAdjustments)) setStockAdjustments(data.data.stockAdjustments);
+        if (Array.isArray(data.data.customers)) setCustomers(data.data.customers);
+        if (Array.isArray(data.data.invoices)) setInvoices(data.data.invoices);
+        if (Array.isArray(data.data.employees)) setEmployees(data.data.employees);
+        if (Array.isArray(data.data.salaryPayments)) setSalaryPayments(data.data.salaryPayments);
+        if (Array.isArray(data.data.earlySalaryAdvances)) setEarlySalaryAdvances(data.data.earlySalaryAdvances);
+        if (Array.isArray(data.data.bonuses)) setBonuses(data.data.bonuses);
         if (data.data.company) setCompany(data.data.company);
 
         setDbStatus({
@@ -362,78 +372,153 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // Sales & Invoices
-  const createSaleInvoice = (invoiceData: Omit<InvoiceDetails, 'id' | 'createdAt'>) => {
-    // Validate stock for all items
+  const createSaleInvoice = async (
+    invoiceData: Omit<InvoiceDetails, 'id' | 'createdAt'>,
+    newCustomerData?: Omit<CustomerLead, 'id' | 'createdAt' | 'totalOrdersCount' | 'totalSpent'>
+  ) => {
+    // Validate cumulative stock across all line items (handles duplicate product rows)
+    const requestedByProduct: Record<string, number> = {};
     for (const item of invoiceData.items) {
+      if (!item.quantity || item.quantity <= 0) {
+        return { success: false, error: `Quantity must be greater than 0 for ${item.productName}.` };
+      }
       const product = products.find(p => p.id === item.productId);
       if (!product) {
         return { success: false, error: `Product not found: ${item.productName}` };
       }
-      if (product.stockQuantity < item.quantity) {
+      const cumulativeQty = (requestedByProduct[item.productId] || 0) + item.quantity;
+      if (product.stockQuantity < cumulativeQty) {
         return { 
           success: false, 
-          error: `Insufficient stock for "${product.name} (${product.subProductName})". Requested: ${item.quantity} ${item.unit}, Available: ${product.stockQuantity} ${item.unit}` 
+          error: `Insufficient stock for "${product.name} (${product.subProductName})". Requested: ${cumulativeQty} ${item.unit}, Available: ${product.stockQuantity} ${item.unit}` 
         };
       }
+      requestedByProduct[item.productId] = cumulativeQty;
     }
 
     const now = new Date().toISOString();
     const today = now.split('T')[0];
 
-    // Deduct stock
-    invoiceData.items.forEach(item => {
+    let resolvedCustomerId = invoiceData.customerId;
+    let createdCustomer: CustomerLead | null = null;
+
+    if (newCustomerData) {
+      resolvedCustomerId = invoiceData.customerId || `cust-${Date.now()}`;
+      createdCustomer = {
+        ...newCustomerData,
+        id: resolvedCustomerId,
+        totalOrdersCount: 0,
+        totalSpent: 0,
+        createdAt: today
+      };
+
+      try {
+        const custRes = await fetch('/api/customers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(createdCustomer)
+        });
+        if (!custRes.ok) {
+          const errJson = await custRes.json().catch(() => ({}));
+          return { success: false, error: errJson.error || 'Failed to save customer to database.' };
+        }
+      } catch (err) {
+        console.error('[Neon DB Error] Customer create:', err);
+      }
+    }
+
+    // Create Invoice payload
+    const newInvoice: InvoiceDetails = {
+      ...invoiceData,
+      customerId: resolvedCustomerId,
+      id: `inv-${Date.now()}`,
+      createdAt: now
+    };
+
+    // Persist invoice to Neon DB first so server validation/transaction is verified
+    try {
+      const invRes = await fetch('/api/invoices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newInvoice)
+      });
+      const invJson = await invRes.json().catch(() => ({}));
+      if (!invRes.ok || invJson.success === false) {
+        return {
+          success: false,
+          error: invJson.error || `Server error (${invRes.status}) while generating invoice.`
+        };
+      }
+    } catch (err: any) {
+      console.error('[Neon DB Error] Invoice create:', err);
+      return {
+        success: false,
+        error: 'Unable to reach server to generate invoice. Please try again.'
+      };
+    }
+
+    // Update local React state to match persisted DB transaction
+    const runningStockMap: Record<string, number> = {};
+    const newAdjustments: StockAdjustment[] = [];
+    invoiceData.items.forEach((item, idx) => {
       const prod = products.find(p => p.id === item.productId);
       if (prod) {
-        const prevStock = prod.stockQuantity;
-        const newStock = prevStock - item.quantity;
-        
-        setProducts(curr => curr.map(p => p.id === prod.id ? { ...p, stockQuantity: newStock, updatedAt: today } : p));
+        const prevStock = runningStockMap[prod.id] ?? prod.stockQuantity;
+        const newStock = Math.max(0, prevStock - item.quantity);
+        runningStockMap[prod.id] = newStock;
 
-        const adjustment: StockAdjustment = {
-          id: `adj-sale-${Date.now()}-${item.productId}`,
+        newAdjustments.push({
+          id: `adj-sale-${Date.now()}-${idx}-${item.productId}`,
           productId: prod.id,
           productName: prod.name,
           subProductName: prod.subProductName,
           type: 'stock_out',
           quantity: item.quantity,
           previousStock: prevStock,
-          newStock: newStock,
+          newStock,
           reason: `Sale Invoice #${invoiceData.invoiceNumber} to ${invoiceData.customerName}`,
           date: today,
           adjustedBy: invoiceData.salesperson || 'Sales Desk'
-        };
-        setStockAdjustments(prev => [adjustment, ...prev]);
+        });
       }
     });
 
-    // Create Invoice
-    const newInvoice: InvoiceDetails = {
-      ...invoiceData,
-      id: `inv-${Date.now()}`,
-      createdAt: now
-    };
+    setProducts(curr =>
+      curr.map(p =>
+        runningStockMap[p.id] !== undefined
+          ? { ...p, stockQuantity: runningStockMap[p.id], updatedAt: today }
+          : p
+      )
+    );
+    if (newAdjustments.length > 0) {
+      setStockAdjustments(prev => [...newAdjustments.reverse(), ...prev]);
+    }
 
     setInvoices(prev => [newInvoice, ...prev]);
 
-    // Update Customer stats
-    setCustomers(prev => prev.map(c => {
-      if (c.id === invoiceData.customerId) {
-        return {
-          ...c,
-          totalOrdersCount: c.totalOrdersCount + 1,
-          totalSpent: c.totalSpent + invoiceData.total,
+    if (createdCustomer) {
+      setCustomers(prev => [
+        {
+          ...createdCustomer!,
+          totalOrdersCount: 1,
+          totalSpent: invoiceData.total,
           leadStatus: 'Active Customer'
-        };
-      }
-      return c;
-    }));
-
-    // Persist to Neon DB
-    fetch('/api/invoices', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newInvoice)
-    }).catch(err => console.error('[Neon DB Error]:', err));
+        },
+        ...prev
+      ]);
+    } else {
+      setCustomers(prev => prev.map(c => {
+        if (c.id === resolvedCustomerId) {
+          return {
+            ...c,
+            totalOrdersCount: c.totalOrdersCount + 1,
+            totalSpent: c.totalSpent + invoiceData.total,
+            leadStatus: 'Active Customer'
+          };
+        }
+        return c;
+      }));
+    }
 
     return { success: true, invoice: newInvoice };
   };

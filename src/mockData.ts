@@ -11,7 +11,7 @@ import {
 } from './types';
 
 export const DEFAULT_COMPANY: CompanyProfile = {
-  name: "AGRO SEED TRADERS & CO.",
+  name: "সুজলা সীড ফার্ম ( SUJOLA SEED FARM )",
   tagline: "Quality Certified Vegetable & Crop Seeds Distribution",
   streetAddress: "Seed Market Hub, Station Road",
   cityStateZip: "Dhaka / Jessore, Bangladesh",

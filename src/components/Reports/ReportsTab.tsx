@@ -31,7 +31,7 @@ import {
 import { formatTaka, formatTakaCompact } from '../../utils/format';
 
 export const ReportsTab: React.FC = () => {
-  const { products, invoices, employees, salaryPayments, bonuses } = useData();
+  const { products, invoices, employees, salaryPayments, bonuses, company } = useData();
 
   const [fiscalYear, setFiscalYear] = useState('2026');
 
@@ -79,7 +79,7 @@ export const ReportsTab: React.FC = () => {
   const handleExportComprehensiveReport = () => {
     const lines = [
       '====================================================',
-      'AGROSEED BIO-GENOMICS - MASTER FINANCIAL & SEED AUDIT REPORT',
+      `${company.name} - MASTER FINANCIAL & SEED AUDIT REPORT`,
       `Generated: ${new Date().toISOString()}`,
       '====================================================',
       '',
@@ -125,12 +125,13 @@ export const ReportsTab: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <AppleButton
             variant="primary"
             size="sm"
             onClick={handleExportComprehensiveReport}
             icon={<Download className="w-3.5 h-3.5" />}
+            className="w-full sm:w-auto justify-center"
           >
             Export Comprehensive Audit
           </AppleButton>
@@ -138,7 +139,7 @@ export const ReportsTab: React.FC = () => {
       </AppleCard>
 
       {/* 4 Financial KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <AppleCard padding="md" className="border-l-4 border-l-[#007AFF]">
           <div className="text-xs font-semibold text-[#8E8E93] uppercase">Gross Seed Revenue</div>
           <div className="text-2xl font-bold text-[#1C1C1E] mt-1">
@@ -175,7 +176,7 @@ export const ReportsTab: React.FC = () => {
       {/* Chart: Sales Revenue vs Payroll Costs */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <AppleCard padding="lg" className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-bold text-sm text-[#1C1C1E] tracking-tight">
                 Monthly Performance: Sales Revenue vs Staff Payroll

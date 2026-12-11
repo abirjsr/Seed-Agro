@@ -112,9 +112,16 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     }
     const map = new Map<string, { date: string; sales: number; imported: number; own: number }>();
     invoices.forEach(inv => {
-      const d = inv.issueDate || 'Recent';
+      const d = inv.date || 'Recent';
       const existing = map.get(d) || { date: d, sales: 0, imported: 0, own: 0 };
       existing.sales += inv.total;
+      inv.items.forEach(it => {
+        if (it.productType === 'imported') {
+          existing.imported += it.lineTotal;
+        } else {
+          existing.own += it.lineTotal;
+        }
+      });
       map.set(d, existing);
     });
     return Array.from(map.values()).slice(-7);
@@ -214,10 +221,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               </div>
 
               {/* Filter Pills */}
-              <div className="flex items-center gap-1.5 p-1 bg-gray-100 rounded-full text-xs font-medium self-start sm:self-auto">
+              <div className="flex items-center gap-1.5 p-1 bg-gray-100 rounded-full text-xs font-medium self-start sm:self-auto max-w-full overflow-x-auto">
                 <button
                   onClick={() => setProductOriginFilter('all')}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 ${
                     productOriginFilter === 'all' ? 'bg-white text-black shadow-2xs' : 'text-gray-500 hover:text-black'
                   }`}
                 >
@@ -225,7 +232,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 </button>
                 <button
                   onClick={() => setProductOriginFilter('imported')}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 shrink-0 ${
                     productOriginFilter === 'imported' ? 'bg-white text-blue-600 shadow-2xs' : 'text-gray-500 hover:text-black'
                   }`}
                 >
@@ -234,7 +241,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 </button>
                 <button
                   onClick={() => setProductOriginFilter('own_production')}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 shrink-0 ${
                     productOriginFilter === 'own_production' ? 'bg-white text-green-600 shadow-2xs' : 'text-gray-500 hover:text-black'
                   }`}
                 >
@@ -246,7 +253,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
             {/* Compact Bento Table */}
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+              <table className="w-full min-w-[560px] text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-gray-100 bg-gray-50/70 text-gray-500 font-semibold">
                     <th className="py-3 px-5">Product & Variety</th>
@@ -337,10 +344,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             {/* Quick Inbound Leads List */}
             <div className="space-y-2 mb-4">
               {activeLeads.slice(0, 3).map((lead) => (
-                <div key={lead.id} className="p-2.5 rounded-2xl bg-gray-50 border border-gray-100 flex items-center justify-between text-xs">
-                  <div>
-                    <div className="font-bold text-gray-900">{lead.name}</div>
-                    <div className="text-[11px] text-gray-500">{lead.companyName || lead.city}</div>
+                <div key={lead.id} className="p-2.5 rounded-2xl bg-gray-50 border border-gray-100 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-bold text-gray-900 truncate">{lead.name}</div>
+                    <div className="text-[11px] text-gray-500 truncate">{lead.companyName || lead.city}</div>
                   </div>
                   <Badge variant={lead.leadStatus === 'New Lead' ? 'orange' : 'purple'} size="sm">
                     {lead.leadStatus}
@@ -362,7 +369,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 className="w-full px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                 required
               />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="text"
                   placeholder="Farm / Co-op"
@@ -476,17 +483,17 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             {/* Staff list preview */}
             <div className="space-y-2">
               {employees.slice(0, 3).map((emp) => (
-                <div key={emp.id} className="p-2.5 rounded-2xl bg-gray-50 border border-gray-100 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-[11px]">
+                <div key={emp.id} className="p-2.5 rounded-2xl bg-gray-50 border border-gray-100 flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-[11px] shrink-0">
                       {emp.name.split(' ').map(n => n[0]).join('')}
                     </div>
-                    <div>
-                      <div className="font-bold text-gray-900">{emp.name}</div>
-                      <div className="text-[10px] text-gray-500">{emp.role}</div>
+                    <div className="min-w-0">
+                      <div className="font-bold text-gray-900 truncate">{emp.name}</div>
+                      <div className="text-[10px] text-gray-500 truncate">{emp.role}</div>
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right shrink-0">
                     <span className="font-bold text-gray-900 block">{formatTaka(emp.baseMonthlySalary ?? 0, 0)}/mo</span>
                     <span className="text-[10px] text-green-600 font-semibold">Active</span>
                   </div>

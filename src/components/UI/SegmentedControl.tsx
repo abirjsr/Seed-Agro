@@ -28,7 +28,7 @@ export function SegmentedControl<T extends string>({
 
   return (
     <div
-      className={`inline-flex items-center rounded-full bg-gray-100/90 border border-gray-200/60 ${containerPadding} ${className}`}
+      className={`inline-flex max-w-full overflow-x-auto items-center rounded-full bg-gray-100/90 border border-gray-200/60 ${containerPadding} ${className}`}
       role="tablist"
     >
       {options.map((option) => {
@@ -37,7 +37,7 @@ export function SegmentedControl<T extends string>({
           <button
             key={option.value}
             onClick={() => onChange(option.value)}
-            className={`relative flex items-center justify-center gap-1.5 font-medium rounded-full transition-colors cursor-pointer select-none ${itemPadding} ${
+            className={`relative shrink-0 flex items-center justify-center gap-1.5 font-medium rounded-full transition-colors cursor-pointer select-none ${itemPadding} ${
               isSelected ? 'text-[#1C1C1E] font-semibold' : 'text-gray-500 hover:text-black'
             }`}
             role="tab"

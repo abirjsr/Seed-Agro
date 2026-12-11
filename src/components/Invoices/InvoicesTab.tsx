@@ -152,12 +152,13 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
           onChange={(val) => setStatusFilter(val as typeof statusFilter)}
         />
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <AppleButton
             variant="outline"
             size="sm"
             onClick={handleExportCSV}
             icon={<Download className="w-3.5 h-3.5" />}
+            className="flex-1 sm:flex-none justify-center"
           >
             Export CSV
           </AppleButton>
@@ -166,6 +167,7 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
             size="sm"
             onClick={onOpenNewSale}
             icon={<Plus className="w-4 h-4" />}
+            className="flex-1 sm:flex-none justify-center"
           >
             Create New Invoice
           </AppleButton>
@@ -200,8 +202,96 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
             </AppleButton>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+          <>
+            {/* Mobile Card View */}
+            <div className="md:hidden divide-y divide-black/[0.06]">
+              {filteredInvoices.map((inv) => (
+                <div
+                  key={inv.id}
+                  onClick={() => onViewInvoice(inv)}
+                  className="p-4 space-y-2.5 bg-white active:bg-gray-50 cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-bold text-sm text-[#007AFF] flex items-center gap-1.5">
+                      <FileText className="w-4 h-4" />
+                      <span>#{inv.invoiceNumber}</span>
+                    </div>
+                    <Badge
+                      variant={
+                        inv.paymentStatus === 'Paid' ? 'green' :
+                        inv.paymentStatus === 'Partial' ? 'orange' :
+                        inv.paymentStatus === 'Overdue' ? 'red' : 'blue'
+                      }
+                      size="sm"
+                      dot={inv.paymentStatus === 'Pending'}
+                    >
+                      {inv.paymentStatus}
+                    </Badge>
+                  </div>
+
+                  <div>
+                    <div className="font-bold text-sm text-[#1C1C1E]">{inv.customerName}</div>
+                    {inv.customerCompany && (
+                      <div className="text-xs text-[#636366] flex items-center gap-1 mt-0.5">
+                        <Building2 className="w-3 h-3 text-[#8E8E93]" />
+                        <span>{inv.customerCompany}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="text-xs text-[#636366] bg-[#F9F9FB] p-2.5 rounded-xl">
+                    <div className="line-clamp-2 text-[#1C1C1E] font-medium">
+                      {inv.items.map(i => `${i.productName} (${i.quantity} ${i.unit})`).join(', ')}
+                    </div>
+                    <div className="flex items-center justify-between mt-1.5 text-[11px] text-[#8E8E93]">
+                      <span>Date: {inv.date}</span>
+                      <span>Due: {inv.dueDate}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1" onClick={(e) => e.stopPropagation()}>
+                    <div>
+                      <span className="text-base font-bold text-[#1C1C1E]">{formatTaka(inv.total)}</span>
+                      <span className="block text-[10px] text-[#8E8E93]">Tax: {formatTaka(inv.salesTax)}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => onViewInvoice(inv)}
+                        title="View & Print Invoice"
+                        className="p-2 rounded-xl bg-[#007AFF]/10 text-[#007AFF] hover:bg-[#007AFF] hover:text-white transition-colors cursor-pointer"
+                      >
+                        <Printer className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => {
+                          const newStatus = inv.paymentStatus === 'Paid' ? 'Pending' : 'Paid';
+                          updateInvoiceStatus(inv.id, newStatus);
+                        }}
+                        title={inv.paymentStatus === 'Paid' ? 'Mark as Pending' : 'Mark as Paid'}
+                        className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                          inv.paymentStatus === 'Paid'
+                            ? 'bg-[#34C759]/10 text-[#34C759] hover:bg-[#34C759] hover:text-white'
+                            : 'bg-[#FF9500]/10 text-[#FF9500] hover:bg-[#FF9500] hover:text-white'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(inv)}
+                        title="Delete Invoice"
+                        className="p-2 rounded-xl bg-[#FF3B30]/10 text-[#FF3B30] hover:bg-[#FF3B30] hover:text-white transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-black/[0.06] bg-[#F9F9FB] text-[#8E8E93] font-semibold">
                   <th className="py-3 px-4">Invoice #</th>
@@ -326,7 +416,8 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </AppleCard>
     </div>

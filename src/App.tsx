@@ -17,7 +17,6 @@ import { ProductModal } from './components/Inventory/ProductModal';
 import { StockUpdateModal } from './components/Inventory/StockUpdateModal';
 import { SeedProduct, CustomerLead, InvoiceDetails } from './types';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sprout } from 'lucide-react';
 
 function DashboardApp() {
   const { user, loading } = useAuth();
@@ -45,11 +44,13 @@ function DashboardApp() {
     return (
       <div className="min-h-screen w-full bg-[#F5F5F7] flex flex-col items-center justify-center p-6">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-14 h-14 rounded-3xl bg-gradient-to-tr from-[#34C759] to-[#30D158] flex items-center justify-center shadow-lg shadow-emerald-500/20 text-white animate-pulse">
-            <Sprout className="w-7 h-7" />
-          </div>
+          <img
+            src="/assets/aistudio/IMG-20261009-WA0000_7f6c8d89.jpg"
+            alt="সুজলা সীড ফার্ম"
+            className="w-16 h-16 rounded-full object-cover shadow-lg border border-amber-200/80 bg-white animate-pulse"
+          />
           <div className="text-center">
-            <h2 className="text-sm font-bold text-gray-900 tracking-tight">Loading SeedFlow CRM</h2>
+            <h2 className="text-sm font-bold text-gray-900 tracking-tight">Loading সুজলা সীড ফার্ম CRM</h2>
             <p className="text-xs text-gray-400 mt-0.5">Authenticating session securely...</p>
           </div>
           <div className="w-6 h-6 border-2 border-gray-300 border-t-emerald-600 rounded-full animate-spin mt-2" />
@@ -95,7 +96,7 @@ function DashboardApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F5F7] text-[#1C1C1E] flex flex-col antialiased selection:bg-[#007AFF]/20">
+    <div className="min-h-screen bg-[#F5F5F7] text-[#1C1C1E] flex flex-col antialiased selection:bg-[#007AFF]/20 overflow-x-hidden">
       {/* Apple Styled Desktop & Mobile Navigation Sidebar */}
       <Sidebar
         activeTab={activeTab}
@@ -120,7 +121,7 @@ function DashboardApp() {
           setIsMobileMenuOpen={setIsMobileMenuOpen}
         />
 
-        <main className="flex-1 p-4 sm:p-6 md:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-3 sm:p-6 md:p-8 max-w-7xl w-full mx-auto min-w-0">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -183,7 +184,7 @@ function DashboardApp() {
         </main>
 
         {/* Global Application Footer */}
-        <footer className="mt-auto border-t border-gray-200/80 bg-[#F5F5F7]/80 backdrop-blur-md px-6 py-4">
+        <footer className="mt-auto border-t border-gray-200/80 bg-[#F5F5F7]/80 backdrop-blur-md px-4 sm:px-6 py-4">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">
             <div className="flex items-center gap-1.5 flex-wrap justify-center sm:justify-start">
               <span>Created by</span>
@@ -199,7 +200,7 @@ function DashboardApp() {
               </a>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 flex-wrap justify-center">
               <a
                 href="https://www.facebook.com/profile.php?id=100087771241931"
                 target="_blank"

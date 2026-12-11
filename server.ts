@@ -1,16 +1,26 @@
 import express from 'express';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { pool, initDatabase, seedDatabase } from './server/db';
-import { createServer as createViteServer } from 'vite';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json());
+
+let dbInitPromise: Promise<void> | null = null;
+const ensureDbReady = () => {
+  if (!dbInitPromise) {
+    dbInitPromise = initDatabase().catch((err) => {
+      console.error('[Neon PostgreSQL] Failed to initialize DB:', err);
+    });
+  }
+  return dbInitPromise;
+};
+
+app.use('/api', async (req, res, next) => {
+  await ensureDbReady();
+  next();
+});
 
 // API Routes
 
@@ -487,7 +497,8 @@ app.post('/api/invoices', async (req, res) => {
     await client.query('BEGIN');
 
     // 1. Stock validation and update
-    for (const item of inv.items) {
+    for (let idx = 0; idx < inv.items.length; idx++) {
+      const item = inv.items[idx];
       const prodRes = await client.query('SELECT * FROM products WHERE id = $1 FOR UPDATE', [item.productId]);
       if (prodRes.rowCount === 0) {
         await client.query('ROLLBACK');
@@ -506,8 +517,8 @@ app.post('/api/invoices', async (req, res) => {
       const newStock = stock - item.quantity;
       await client.query('UPDATE products SET stock_quantity = $1, updated_at = $2 WHERE id = $3', [newStock, today, prod.id]);
 
-      // Stock adjustment record
-      const adjId = `adj-sale-${Date.now()}-${item.productId}`;
+      // Stock adjustment record (include line index to avoid PK collision on duplicate product lines)
+      const adjId = `adj-sale-${Date.now()}-${idx}-${item.productId}`;
       await client.query(`
         INSERT INTO stock_adjustments (
           id, product_id, product_name, sub_product_name, type, quantity, previous_stock, new_stock, reason, date, adjusted_by
@@ -764,15 +775,12 @@ app.post('/api/reset-data', async (req, res) => {
 
 // Start Server and Vite Middleware
 async function startServer() {
-  // Initialize Database
-  try {
-    await initDatabase();
-  } catch (err) {
-    console.error('[Neon PostgreSQL] Failed to initialize DB:', err);
-  }
+  // Start DB initialization in background so Cloud Run port binding is immediate
+  ensureDbReady();
 
   // Setup Vite / Static Serving
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

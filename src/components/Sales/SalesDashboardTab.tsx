@@ -218,12 +218,13 @@ export const SalesDashboardTab: React.FC<SalesDashboardTabProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <AppleButton
             variant="outline"
             size="sm"
             onClick={handleExportReportCSV}
             icon={<Download className="w-3.5 h-3.5" />}
+            className="flex-1 sm:flex-none justify-center"
           >
             Export {reportView === 'daily' ? 'Daily' : 'Monthly'} Report
           </AppleButton>
@@ -232,6 +233,7 @@ export const SalesDashboardTab: React.FC<SalesDashboardTabProps> = ({
             size="sm"
             onClick={onOpenNewSale}
             icon={<ShoppingCart className="w-4 h-4" />}
+            className="flex-1 sm:flex-none justify-center"
           >
             New Seed Sale
           </AppleButton>
@@ -251,7 +253,45 @@ export const SalesDashboardTab: React.FC<SalesDashboardTabProps> = ({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Card View */}
+        <div className="md:hidden divide-y divide-black/[0.06]">
+          {(reportView === 'daily' ? dailyReportList : monthlyReportList).map((row, idx) => {
+            const dateLabel = 'date' in row ? row.date : row.month;
+            return (
+              <div key={idx} className="p-4 space-y-2.5 bg-white">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-bold text-sm text-[#1C1C1E] flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#007AFF]" />
+                    <span>{dateLabel}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-full bg-black/5 font-semibold text-[11px] text-[#1C1C1E]">
+                      {row.count} orders
+                    </span>
+                    <Badge variant="green" size="sm">Recorded</Badge>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[#F9F9FB] text-xs">
+                  <div>
+                    <span className="text-[10px] text-[#8E8E93] block">Imported</span>
+                    <span className="font-semibold text-[#007AFF]">{formatTaka(row.imported)}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[#8E8E93] block">Own Farm</span>
+                    <span className="font-semibold text-[#34C759]">{formatTaka(row.own)}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] text-[#8E8E93] block">Total</span>
+                    <span className="font-bold text-[#1C1C1E]">{formatTaka(row.total)}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-black/[0.06] bg-[#F9F9FB] text-[#8E8E93] font-semibold">
@@ -301,7 +341,7 @@ export const SalesDashboardTab: React.FC<SalesDashboardTabProps> = ({
 
       {/* Top Selling Seed Varieties Card */}
       <AppleCard padding="lg">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
             <h3 className="font-bold text-sm text-[#1C1C1E] tracking-tight">
               Top-Selling Seed Varieties & Cultivars

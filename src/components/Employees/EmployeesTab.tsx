@@ -54,6 +54,7 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
   const [internalSearch, setInternalSearch] = useState('');
   const [selectedMonth, setSelectedMonth] = useState('2026-08');
   const [selectedYear, setSelectedYear] = useState('2026');
+  const [payrollNotice, setPayrollNotice] = useState<string | null>(null);
 
   // Modals state
   const [isEmployeeModalOpen, setIsEmployeeModalOpen] = useState(false);
@@ -194,7 +195,7 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
   return (
     <div className="space-y-6">
       {/* Top Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <AppleCard padding="md" className="border-l-4 border-l-[#007AFF]">
           <div className="text-xs font-semibold text-[#8E8E93] uppercase">Active Staff Roster</div>
           <div className="text-2xl font-bold text-[#1C1C1E] mt-1">{activeEmployees} Employees</div>
@@ -263,7 +264,7 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
           onChange={(val) => setActiveSubTab(val as typeof activeSubTab)}
         />
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {activeSubTab === 'roster' && (
             <AppleButton
               variant="primary"
@@ -273,6 +274,7 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
                 setIsEmployeeModalOpen(true);
               }}
               icon={<Plus className="w-4 h-4" />}
+              className="w-full sm:w-auto justify-center"
             >
               Add Employee
             </AppleButton>
@@ -284,6 +286,7 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
               size="sm"
               onClick={() => setIsEarlySalaryModalOpen(true)}
               icon={<Plus className="w-4 h-4" />}
+              className="w-full sm:w-auto justify-center"
             >
               Request Early Salary
             </AppleButton>
@@ -295,6 +298,7 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
               size="sm"
               onClick={() => setIsBonusModalOpen(true)}
               icon={<Gift className="w-4 h-4" />}
+              className="w-full sm:w-auto justify-center"
             >
               Award Bonus
             </AppleButton>
@@ -306,15 +310,33 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
               size="sm"
               onClick={() => {
                 generateMonthlyPayroll(selectedMonth);
-                alert(`Monthly Payroll for ${selectedMonth} processed and marked as Paid for all active employees!`);
+                setPayrollNotice(`Monthly Payroll for ${selectedMonth} processed and marked as Paid for all active employees.`);
+                setTimeout(() => setPayrollNotice(null), 5000);
               }}
               icon={<CheckCircle2 className="w-4 h-4" />}
+              className="w-full sm:w-auto justify-center"
             >
               Process All Salaries for {selectedMonth}
             </AppleButton>
           )}
         </div>
       </AppleCard>
+
+      {payrollNotice && (
+        <div className="p-3.5 rounded-2xl bg-[#34C759]/12 border border-[#34C759]/25 text-[#1C7C36] text-xs font-semibold flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{payrollNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPayrollNotice(null)}
+            className="text-xs font-bold px-2 py-0.5 rounded-lg hover:bg-black/5 cursor-pointer"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* SUBTAB 1: STAFF DIRECTORY */}
       {activeSubTab === 'roster' && (
@@ -330,7 +352,70 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Card View */}
+          <div className="md:hidden divide-y divide-black/[0.06]">
+            {filteredEmployees.map((emp) => (
+              <div key={emp.id} className="p-4 space-y-2.5 bg-white">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-[#1C1C1E]">{emp.name}</div>
+                    <div className="text-xs text-[#636366] font-medium">{emp.role}</div>
+                    <div className="text-[11px] text-[#8E8E93] mt-0.5">{emp.department} • {emp.employmentType}</div>
+                  </div>
+                  <Badge
+                    variant={emp.status === 'Active' ? 'green' : emp.status === 'On Leave' ? 'orange' : 'red'}
+                    size="sm"
+                  >
+                    {emp.status}
+                  </Badge>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-[#F9F9FB] space-y-1 text-xs">
+                  {emp.email && (
+                    <div className="text-[#1C1C1E] flex items-center gap-1.5">
+                      <Mail className="w-3 h-3 text-[#8E8E93] shrink-0" />
+                      <span className="truncate">{emp.email}</span>
+                    </div>
+                  )}
+                  {emp.phone && (
+                    <div className="text-[#636366] flex items-center gap-1.5">
+                      <Phone className="w-3 h-3 text-[#8E8E93] shrink-0" />
+                      <span>{emp.phone}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <div>
+                    <span className="text-sm font-bold text-[#007AFF]">{formatTaka(emp.baseMonthlySalary)}/mo</span>
+                    <span className="block text-[10px] text-[#8E8E93]">{emp.bankAccount}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => {
+                        setEditingEmployee(emp);
+                        setIsEmployeeModalOpen(true);
+                      }}
+                      title="Edit Employee Information"
+                      className="p-2 rounded-xl bg-black/5 text-[#636366] hover:bg-black/10 hover:text-[#1C1C1E] transition-colors cursor-pointer"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteEmployee(emp)}
+                      title="Delete Employee Record"
+                      className="p-2 rounded-xl bg-[#FF3B30]/10 text-[#FF3B30] hover:bg-[#FF3B30] hover:text-white transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-black/[0.06] bg-[#F9F9FB] text-[#8E8E93] font-semibold">
@@ -430,8 +515,8 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
       {/* SUBTAB 2: MONTHLY SALARY PROCESSOR */}
       {activeSubTab === 'payroll' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between p-4 bg-white rounded-2xl border border-black/[0.06] shadow-xs">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-white rounded-2xl border border-black/[0.06] shadow-xs">
+            <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2.5 sm:gap-3">
               <span className="text-xs font-semibold text-[#8E8E93] uppercase">Payroll Period:</span>
               <input
                 type="month"
@@ -440,7 +525,7 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
                 className="px-3 py-1.5 text-sm font-bold bg-[#F2F2F7] border border-black/[0.08] rounded-xl text-[#1C1C1E] cursor-pointer"
               />
             </div>
-            <div className="text-right">
+            <div className="flex sm:block items-center justify-between text-left sm:text-right pt-2 sm:pt-0 border-t sm:border-t-0 border-black/[0.05]">
               <span className="text-xs text-[#8E8E93] block">Total Monthly Net Payroll</span>
               <span className="text-lg font-extrabold text-[#1C1C1E]">
                 {formatTaka(totalPayrollNetForMonth)}
@@ -460,7 +545,59 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Card View */}
+            <div className="md:hidden divide-y divide-black/[0.06]">
+              {currentMonthPayrollList.map((row) => (
+                <div key={row.employee.id} className="p-4 space-y-2.5 bg-white">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-sm text-[#1C1C1E]">{row.employee.name}</div>
+                      <div className="text-xs text-[#636366]">{row.employee.role}</div>
+                      <div className="text-[11px] text-[#8E8E93]">{row.employee.department}</div>
+                    </div>
+                    <Badge
+                      variant={row.paymentStatus === 'Paid' ? 'green' : 'orange'}
+                      size="sm"
+                    >
+                      {row.paymentStatus}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[#F9F9FB] text-xs">
+                    <div>
+                      <span className="text-[10px] text-[#8E8E93] block">Base</span>
+                      <span className="font-semibold text-[#1C1C1E]">{formatTaka(row.baseSalary)}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[#8E8E93] block">Bonus</span>
+                      <span className="font-semibold text-[#34C759]">{row.bonusAmount > 0 ? `+${formatTaka(row.bonusAmount)}` : '-'}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-[#8E8E93] block">Advance</span>
+                      <span className="font-semibold text-[#FF9500]">{row.earlySalaryDeduction > 0 ? `-${formatTaka(row.earlySalaryDeduction)}` : '-'}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <div>
+                      <span className="text-[10px] text-[#8E8E93] uppercase block">Net Payable</span>
+                      <span className="text-base font-bold text-[#007AFF]">{formatTaka(row.netSalary)}</span>
+                    </div>
+                    <button
+                      onClick={() => {
+                        const newSt = row.paymentStatus === 'Paid' ? 'Pending' : 'Paid';
+                        updateSalaryPaymentStatus(row.id, newSt);
+                      }}
+                      className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-black/5 hover:bg-black/10 transition-colors cursor-pointer"
+                    >
+                      {row.paymentStatus === 'Paid' ? 'Mark Pending' : 'Mark Paid'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-black/[0.06] bg-[#F9F9FB] text-[#8E8E93] font-semibold">
@@ -538,7 +675,7 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-black/[0.06] bg-[#F9F9FB] text-[#8E8E93] font-semibold">
@@ -578,6 +715,25 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
               </tbody>
             </table>
           </div>
+
+          {/* Mobile Card View for Advances */}
+          <div className="md:hidden divide-y divide-black/[0.06]">
+            {earlySalaryAdvances.map((adv) => (
+              <div key={adv.id} className="p-4 space-y-2 bg-white">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-sm text-[#1C1C1E]">{adv.employeeName}</span>
+                  <Badge variant={adv.status === 'Disbursed' ? 'green' : 'orange'} size="sm">
+                    {adv.status}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-sm text-[#FF9500]">{formatTaka(adv.amount)}</span>
+                  <span className="text-[#8E8E93]">Deduct: <strong className="text-[#1C1C1E]">{adv.deductInMonth}</strong></span>
+                </div>
+                <p className="text-xs text-[#636366]">{adv.reason} • {adv.requestDate}</p>
+              </div>
+            ))}
+          </div>
         </AppleCard>
       )}
 
@@ -595,7 +751,26 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Card View for Bonuses */}
+          <div className="md:hidden divide-y divide-black/[0.06]">
+            {bonuses.map((b) => (
+              <div key={b.id} className="p-4 space-y-2 bg-white">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-sm text-[#1C1C1E]">{b.employeeName}</span>
+                  <Badge variant={b.status === 'Paid' ? 'green' : 'blue'} size="sm">
+                    {b.status}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <Badge variant="purple" size="sm">{b.type}</Badge>
+                  <span className="font-bold text-sm text-[#34C759]">+{formatTaka(b.amount)}</span>
+                </div>
+                <p className="text-xs text-[#636366]">{b.reason} • {b.date}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-black/[0.06] bg-[#F9F9FB] text-[#8E8E93] font-semibold">
@@ -655,18 +830,19 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="month"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="px-3 py-1.5 text-xs font-bold bg-[#F2F2F7] border border-black/[0.08] rounded-xl text-[#1C1C1E]"
+                  className="px-3 py-1.5 text-xs font-bold bg-[#F2F2F7] border border-black/[0.08] rounded-xl text-[#1C1C1E] flex-1 sm:flex-none"
                 />
                 <AppleButton
                   variant="primary"
                   size="sm"
                   onClick={handleExportPayrollReport}
                   icon={<Download className="w-3.5 h-3.5" />}
+                  className="flex-1 sm:flex-none justify-center"
                 >
                   Export Monthly CSV
                 </AppleButton>
@@ -705,11 +881,11 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(e.target.value)}
-                  className="px-3 py-1.5 text-xs font-bold bg-[#F2F2F7] border border-black/[0.08] rounded-xl text-[#1C1C1E]"
+                  className="px-3 py-1.5 text-xs font-bold bg-[#F2F2F7] border border-black/[0.08] rounded-xl text-[#1C1C1E] flex-1 sm:flex-none"
                 >
                   <option value="2026">Fiscal Year 2026</option>
                   <option value="2025">Fiscal Year 2025</option>
@@ -719,6 +895,7 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
                   size="sm"
                   onClick={handleExportYearlyReport}
                   icon={<Download className="w-3.5 h-3.5" />}
+                  className="flex-1 sm:flex-none justify-center"
                 >
                   Export Annual CSV
                 </AppleButton>
@@ -726,7 +903,7 @@ export const EmployeesTab: React.FC<EmployeesTabProps> = ({ searchQuery: externa
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+              <table className="w-full min-w-[560px] text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-black/[0.06] bg-[#F9F9FB] text-[#8E8E93] font-semibold">
                     <th className="py-2.5 px-3">Employee</th>

@@ -38,7 +38,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
   preSelectedCustomer,
   onSuccessInvoice
 }) => {
-  const { products, customers, createSaleInvoice, invoices } = useData();
+  const { products, customers, createSaleInvoice, invoices, company } = useData();
 
   // Customer selection or quick add
   const [isNewCustomerMode, setIsNewCustomerMode] = useState(false);
@@ -93,16 +93,29 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
   const [shippingHandling, setShippingHandling] = useState<number>(0.00);
   const [discount, setDiscount] = useState<number>(0.00);
   const [paymentStatus, setPaymentStatus] = useState<InvoiceDetails['paymentStatus']>('Paid');
-  const [notes, setNotes] = useState('Make all checks payable to AGROSEED BIO-GENOMICS & SEED CO. Thank you for your business!');
+  const [notes, setNotes] = useState(() => `Make all checks payable to ${company.name}. Thank you for your business!`);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Initialize or reset form
   useEffect(() => {
     if (isOpen) {
       // Auto increment next invoice number
-      const nextNum = (invoices.length > 0 ? Math.max(...invoices.map(i => parseInt(i.invoiceNumber) || 100)) + 1 : 103).toString();
+      const nextNum = (
+        invoices.length > 0
+          ? Math.max(...invoices.map(i => parseInt(i.invoiceNumber.replace(/\D/g, ''), 10) || 100)) + 1
+          : 103
+      ).toString();
       setInvoiceNumber(nextNum);
+      setNotes(`Make all checks payable to ${company.name}. Thank you for your business!`);
       setErrorMessage(null);
+      setIsSubmitting(false);
+      setNewCustName('');
+      setNewCustCompany('');
+      setNewCustPhone('');
+      setNewCustEmail('');
+      setNewCustAddress('');
+      setNewCustCityStateZip('');
 
       if (preSelectedCustomer) {
         setSelectedCustomerId(preSelectedCustomer.id);
@@ -111,35 +124,40 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
         setSelectedCustomerId(customers[0].id);
         setIsNewCustomerMode(false);
       } else {
+        setSelectedCustomerId('');
         setIsNewCustomerMode(true);
       }
 
       if (preSelectedProduct) {
+        const defaultQty = preSelectedProduct.stockQuantity >= 10
+          ? 10
+          : Math.max(1, preSelectedProduct.stockQuantity);
         setItems([
           {
             productId: preSelectedProduct.id,
             productName: preSelectedProduct.name,
             subProductName: preSelectedProduct.subProductName,
             productType: preSelectedProduct.type,
-            quantity: 10,
+            quantity: defaultQty,
             unit: preSelectedProduct.unit,
             unitPrice: preSelectedProduct.sellingPrice,
-            lineTotal: Number((10 * preSelectedProduct.sellingPrice).toFixed(2)),
+            lineTotal: Number((defaultQty * preSelectedProduct.sellingPrice).toFixed(2)),
             availableStock: preSelectedProduct.stockQuantity
           }
         ]);
       } else if (products.length > 0) {
-        const p1 = products[0];
+        const p1 = products.find(p => p.stockQuantity > 0) || products[0];
+        const defaultQty = p1.stockQuantity >= 10 ? 10 : Math.max(1, p1.stockQuantity);
         setItems([
           {
             productId: p1.id,
             productName: p1.name,
             subProductName: p1.subProductName,
             productType: p1.type,
-            quantity: 10,
+            quantity: defaultQty,
             unit: p1.unit,
             unitPrice: p1.sellingPrice,
-            lineTotal: Number((10 * p1.sellingPrice).toFixed(2)),
+            lineTotal: Number((defaultQty * p1.sellingPrice).toFixed(2)),
             availableStock: p1.stockQuantity
           }
         ]);
@@ -214,8 +232,9 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
   const salesTax = Number(((subtotal * taxRate) / 100).toFixed(2));
   const grandTotal = Number((subtotal + salesTax + shippingHandling - discount).toFixed(2));
 
-  const handleSubmitSale = (e: React.FormEvent) => {
+  const handleSubmitSale = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMessage(null);
 
     if (items.length === 0) {
@@ -231,6 +250,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
     let targetCustEmail = '';
     let targetCustAddress = '';
     let targetCustCityStateZip = '';
+    let newCustomerPayload: Omit<CustomerLead, 'id' | 'createdAt' | 'totalOrdersCount' | 'totalSpent'> | undefined;
 
     if (isNewCustomerMode) {
       if (!newCustName.trim()) {
@@ -244,6 +264,18 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
       targetCustEmail = newCustEmail.trim();
       targetCustAddress = newCustAddress.trim();
       targetCustCityStateZip = newCustCityStateZip.trim();
+      newCustomerPayload = {
+        name: targetCustName,
+        companyName: targetCustCompany,
+        phone: targetCustPhone,
+        email: targetCustEmail,
+        address: targetCustAddress,
+        city: targetCustCityStateZip,
+        state: '',
+        zipCode: '',
+        customerType: 'Commercial Farm',
+        leadStatus: 'Active Customer'
+      };
     } else {
       const cust = customers.find(c => c.id === selectedCustomerId);
       if (!cust) {
@@ -256,7 +288,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
       targetCustPhone = cust.phone;
       targetCustEmail = cust.email;
       targetCustAddress = cust.address;
-      targetCustCityStateZip = `${cust.city}, ${cust.state} ${cust.zipCode}`;
+      targetCustCityStateZip = [cust.city, [cust.state, cust.zipCode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
     }
 
     // Format Sale Items
@@ -272,57 +304,65 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
       lineTotal: it.lineTotal
     }));
 
-    const result = createSaleInvoice({
-      invoiceNumber: invoiceNumber.trim() || `${Date.now()}`,
-      date: salesDate,
-      dueDate,
-      customerId: targetCustomerId,
-      customerName: targetCustName,
-      customerCompany: targetCustCompany,
-      customerAddress: targetCustAddress,
-      customerCityStateZip: targetCustCityStateZip,
-      customerPhone: targetCustPhone,
-      shipToName: sameAsBillTo ? targetCustName : shipToName || targetCustName,
-      shipToCompany: sameAsBillTo ? targetCustCompany : shipToCompany || targetCustCompany,
-      shipToAddress: sameAsBillTo ? targetCustAddress : shipToAddress || targetCustAddress,
-      shipToCityStateZip: sameAsBillTo ? targetCustCityStateZip : shipToCityStateZip || targetCustCityStateZip,
-      shipToPhone: sameAsBillTo ? targetCustPhone : shipToPhone || targetCustPhone,
-      salesperson,
-      shipVia,
-      shipDate,
-      terms,
-      items: saleItems,
-      subtotal,
-      taxRate,
-      salesTax,
-      shippingHandling,
-      discount,
-      total: grandTotal,
-      paymentStatus,
-      paidAmount: paymentStatus === 'Paid' ? grandTotal : 0,
-      notes
-    });
-
-    if (!result.success) {
-      setErrorMessage(result.error || 'Failed to process sale.');
-      return;
-    }
-
-    // Confetti animation on successful seed sale!
+    setIsSubmitting(true);
     try {
-      confetti({
-        particleCount: 60,
-        spread: 60,
-        origin: { y: 0.6 }
-      });
-    } catch {
-      // ignore
-    }
+      const result = await createSaleInvoice(
+        {
+          invoiceNumber: invoiceNumber.trim() || `${Date.now()}`,
+          date: salesDate,
+          dueDate,
+          customerId: targetCustomerId,
+          customerName: targetCustName,
+          customerCompany: targetCustCompany,
+          customerAddress: targetCustAddress,
+          customerCityStateZip: targetCustCityStateZip,
+          customerPhone: targetCustPhone,
+          shipToName: sameAsBillTo ? targetCustName : shipToName || targetCustName,
+          shipToCompany: sameAsBillTo ? targetCustCompany : shipToCompany || targetCustCompany,
+          shipToAddress: sameAsBillTo ? targetCustAddress : shipToAddress || targetCustAddress,
+          shipToCityStateZip: sameAsBillTo ? targetCustCityStateZip : shipToCityStateZip || targetCustCityStateZip,
+          shipToPhone: sameAsBillTo ? targetCustPhone : shipToPhone || targetCustPhone,
+          salesperson,
+          shipVia,
+          shipDate,
+          terms,
+          items: saleItems,
+          subtotal,
+          taxRate,
+          salesTax,
+          shippingHandling,
+          discount,
+          total: grandTotal,
+          paymentStatus,
+          paidAmount: paymentStatus === 'Paid' ? grandTotal : 0,
+          notes
+        },
+        newCustomerPayload
+      );
 
-    if (result.invoice) {
-      onSuccessInvoice(result.invoice);
+      if (!result.success) {
+        setErrorMessage(result.error || 'Failed to process sale.');
+        return;
+      }
+
+      // Confetti animation on successful seed sale!
+      try {
+        confetti({
+          particleCount: 60,
+          spread: 60,
+          origin: { y: 0.6 }
+        });
+      } catch {
+        // ignore
+      }
+
+      onClose();
+      if (result.invoice) {
+        onSuccessInvoice(result.invoice);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
-    onClose();
   };
 
   const selectedCust = customers.find(c => c.id === selectedCustomerId);
@@ -344,20 +384,22 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
         )}
 
         {/* Section 1: Customer / Lead Selection */}
-        <div className="p-4 rounded-2xl bg-[#F9F9FB] border border-black/[0.05] space-y-4">
-          <div className="flex items-center justify-between">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-[#F9F9FB] border border-black/[0.05] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-bold text-[#1C1C1E] uppercase tracking-wider flex items-center gap-1.5">
-              <Receipt className="w-4 h-4 text-[#007AFF]" />
+              <Receipt className="w-4 h-4 text-[#007AFF] shrink-0" />
               <span>1. Customer & Bill-To Information</span>
             </h4>
-            <button
-              type="button"
-              onClick={() => setIsNewCustomerMode(prev => !prev)}
-              className="text-xs text-[#007AFF] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>{isNewCustomerMode ? 'Select Existing Customer' : '+ Quick Add New Customer / Lead'}</span>
-            </button>
+            {customers.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setIsNewCustomerMode(prev => !prev)}
+                className="text-xs text-[#007AFF] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                <span>{isNewCustomerMode ? 'Select Existing Customer' : '+ Quick Add New Customer / Lead'}</span>
+              </button>
+            )}
           </div>
 
           {!isNewCustomerMode ? (
@@ -451,7 +493,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
         </div>
 
         {/* Section 2: Invoice Metadata Matching Demo Template */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 rounded-2xl bg-[#F9F9FB] border border-black/[0.05]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-3.5 sm:p-4 rounded-2xl bg-[#F9F9FB] border border-black/[0.05]">
           <div>
             <label className="block text-[11px] font-semibold text-[#8E8E93] uppercase mb-1">Invoice #</label>
             <input
@@ -506,9 +548,9 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
 
         {/* Section 3: Seed Line Items Table */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-bold text-[#1C1C1E] uppercase tracking-wider flex items-center gap-1.5">
-              <ShoppingCart className="w-4 h-4 text-[#34C759]" />
+              <ShoppingCart className="w-4 h-4 text-[#34C759] shrink-0" />
               <span>2. Seed Products Line Items</span>
             </h4>
             <AppleButton
@@ -525,7 +567,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
 
           <div className="border border-black/[0.08] rounded-2xl overflow-hidden bg-white">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[640px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-black/[0.06] bg-[#F9F9FB] text-[#8E8E93] font-semibold">
                     <th className="py-2.5 px-3">#</th>
@@ -709,12 +751,24 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/[0.06]">
-          <AppleButton variant="outline" type="button" onClick={onClose}>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 sm:gap-3 pt-3 border-t border-black/[0.06]">
+          <AppleButton
+            variant="outline"
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="w-full sm:w-auto justify-center"
+          >
             Cancel
           </AppleButton>
-          <AppleButton variant="primary" type="submit" icon={<Sparkles className="w-4 h-4" />}>
-            Generate Invoice & Complete Sale
+          <AppleButton
+            variant="primary"
+            type="submit"
+            disabled={isSubmitting}
+            icon={<Sparkles className="w-4 h-4" />}
+            className="w-full sm:w-auto justify-center"
+          >
+            {isSubmitting ? 'Generating Invoice...' : 'Generate Invoice & Complete Sale'}
           </AppleButton>
         </div>
       </form>

@@ -111,27 +111,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 w-64 bg-white border-r border-gray-200/80 flex flex-col justify-between transition-transform duration-200 ease-out lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-40 w-64 bg-white border-r border-gray-200/80 flex flex-col justify-between overflow-y-auto transition-transform duration-200 ease-out lg:translate-x-0 ${
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="p-5 flex flex-col gap-6">
           {/* Bento Brand Header */}
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-[#1C1C1E] rounded-xl flex items-center justify-center text-white font-bold text-sm shadow-xs">
-              <Sprout className="w-5 h-5 text-[#34C759]" />
-            </div>
+            <img
+              src="/assets/aistudio/IMG-20261009-WA0000_7f6c8d89.jpg"
+              alt="সুজলা সীড ফার্ম (SUJOLA SEED FARM)"
+              className="w-10 h-10 rounded-full object-cover shadow-xs border border-amber-200/80 bg-white shrink-0"
+            />
             <div>
               <div className="flex items-center gap-1.5">
                 <h1 className="font-bold text-sm text-[#1C1C1E] tracking-tight leading-tight">
-                  SeedFlow Pro
+                  সুজলা সীড ফার্ম
                 </h1>
                 <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-600 font-bold border border-blue-100">
                   CRM
                 </span>
               </div>
-              <p className="text-[11px] text-[#8E8E93] truncate max-w-[135px]">
-                Seed Producer & Import
+              <p className="text-[10px] text-[#8E8E93] font-semibold tracking-wide truncate max-w-[150px]">
+                SUJOLA SEED FARM
               </p>
             </div>
           </div>
