@@ -15,6 +15,7 @@ import {
 import { ActiveTab } from './Sidebar';
 import { AppleButton } from './UI/AppleButton';
 import { useData } from '../context/DataContext';
+import { UserButton } from '@clerk/react';
 import { useAuth } from '../context/AuthContext';
 
 interface HeaderProps {
@@ -35,7 +36,7 @@ export const Header: React.FC<HeaderProps> = ({
   setIsMobileMenuOpen
 }) => {
   const { products, invoices, dbStatus, isSyncing, refreshFromDb } = useData();
-  const { user, logout } = useAuth();
+  const { user, clerkEnabled, logout } = useAuth();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
   const titles: Record<ActiveTab, { title: string; subtitle: string }> = {
@@ -66,6 +67,10 @@ export const Header: React.FC<HeaderProps> = ({
     reports: {
       title: 'Financial & Sales Reports',
       subtitle: 'Daily and monthly revenue statements, product profitability, and tax summaries'
+    },
+    access: {
+      title: 'Access Control & Approvals',
+      subtitle: 'Approve or deny user signup requests and manage authorized team emails'
     }
   };
 
@@ -163,8 +168,21 @@ export const Header: React.FC<HeaderProps> = ({
             <span>Add Product</span>
           </AppleButton>
 
-        {/* User Profile & Logout */}
-        {user && (
+        {/* User Profile & Logout (Clerk) */}
+        {user && clerkEnabled ? (
+          <div className="flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-full bg-white border border-gray-200 shadow-2xs">
+            <span className="text-xs font-semibold text-gray-800 max-w-[90px] sm:max-w-[130px] truncate hidden sm:inline">
+              {user.displayName || user.email?.split('@')[0]}
+            </span>
+            <UserButton
+              appearance={{
+                elements: {
+                  avatarBox: 'w-7 h-7'
+                }
+              }}
+            />
+          </div>
+        ) : user ? (
           <div className="relative">
             <button
               onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
@@ -217,7 +235,7 @@ export const Header: React.FC<HeaderProps> = ({
               </>
             )}
           </div>
-        )}
+        ) : null}
         </div>
       </div>
 

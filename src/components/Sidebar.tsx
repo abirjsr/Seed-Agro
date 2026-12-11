@@ -13,7 +13,8 @@ import {
   ArrowDownToLine,
   Plus,
   LogOut,
-  User as UserIcon
+  User as UserIcon,
+  ShieldCheck
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -25,7 +26,8 @@ export type ActiveTab =
   | 'customers' 
   | 'invoices' 
   | 'employees' 
-  | 'reports';
+  | 'reports'
+  | 'access';
 
 interface SidebarProps {
   activeTab: ActiveTab;
@@ -45,7 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setIsMobileMenuOpen
 }) => {
   const { products, customers, invoices, employees, resetToDefaultData } = useData();
-  const { user, logout } = useAuth();
+  const { user, pendingRequestsCount, logout } = useAuth();
 
   // Badge counts
   const lowStockCount = products.filter(p => p.stockQuantity <= p.minStockAlert).length;
@@ -97,7 +99,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Financial Reports',
       icon: <BarChart3 className="w-4 h-4" />,
       badge: null
-    }
+    },
+    ...(user?.isMasterAdmin
+      ? [
+          {
+            id: 'access' as ActiveTab,
+            label: 'Access Control',
+            icon: <ShieldCheck className="w-4 h-4" />,
+            badge: pendingRequestsCount > 0 ? `${pendingRequestsCount}` : null,
+            badgeColor: 'bg-[#FF9500] text-white'
+          }
+        ]
+      : [])
   ];
 
   return (
@@ -254,17 +267,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <p className="text-[9px] text-[#8E8E93] font-mono truncate max-w-[110px]">ep-muddy-morning</p>
               </div>
             </div>
-            <button
-              onClick={() => {
-                if (window.confirm('Reset all Neon CRM data (Products, Invoices, Employees) to seed defaults?')) {
-                  resetToDefaultData();
-                }
-              }}
-              title="Reset Database to Seed Defaults"
-              className="text-[10px] text-[#8E8E93] hover:text-[#FF3B30] flex items-center gap-1 font-semibold p-1 rounded-lg hover:bg-white border border-transparent hover:border-gray-200 transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" />
-            </button>
+            {user?.isMasterAdmin && (
+              <button
+                onClick={() => {
+                  if (window.confirm('Reset all Neon CRM data (Products, Invoices, Employees) to seed defaults?')) {
+                    resetToDefaultData();
+                  }
+                }}
+                title="Reset Database to Seed Defaults"
+                className="text-[10px] text-[#8E8E93] hover:text-[#FF3B30] flex items-center gap-1 font-semibold p-1 rounded-lg hover:bg-white border border-transparent hover:border-gray-200 transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+              </button>
+            )}
           </div>
 
           {/* Creator Attribution & Social Links */}

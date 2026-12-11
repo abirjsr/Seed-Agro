@@ -1,6 +1,8 @@
+import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import { pool, initDatabase, seedDatabase } from './server/db';
+import { ADMIN_EMAIL, getClerkPublishableKey, verifyClerkBearerToken } from './server/clerkAuth';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -17,9 +19,383 @@ const ensureDbReady = () => {
   return dbInitPromise;
 };
 
+// Runtime Clerk publishable key config (safe public key only)
+app.get('/api/auth/config', (req, res) => {
+  res.json({
+    publishableKey: getClerkPublishableKey(),
+    adminEmail: ADMIN_EMAIL
+  });
+});
+
 app.use('/api', async (req, res, next) => {
   await ensureDbReady();
   next();
+});
+
+// Auth Helpers
+async function requireApprovedUser(req: express.Request, res: express.Response): Promise<{
+  sub: string;
+  email: string;
+  isMasterAdmin: boolean;
+} | null> {
+  const verified = await verifyClerkBearerToken(req.headers.authorization);
+  if (!verified) {
+    res.status(401).json({ success: false, error: 'Authentication required. Please sign in.' });
+    return null;
+  }
+
+  if (verified.email && verified.email.toLowerCase() === ADMIN_EMAIL) {
+    return { sub: verified.sub, email: ADMIN_EMAIL, isMasterAdmin: true };
+  }
+
+  const bySub = await pool.query(
+    'SELECT email, status, role FROM user_access_requests WHERE clerk_user_id = $1 LIMIT 1',
+    [verified.sub]
+  );
+
+  if (bySub.rowCount && bySub.rows[0]) {
+    const row = bySub.rows[0];
+    const rowEmail = String(row.email || '').toLowerCase();
+    const isAdmin = rowEmail === ADMIN_EMAIL && row.role === 'admin';
+    if (isAdmin || row.status === 'approved') {
+      return { sub: verified.sub, email: rowEmail, isMasterAdmin: isAdmin };
+    }
+    res.status(403).json({ success: false, error: 'Admin approval is required to access the dashboard.' });
+    return null;
+  }
+
+  if (verified.email) {
+    const byEmail = await pool.query(
+      'SELECT email, status, role FROM user_access_requests WHERE LOWER(email) = $1 LIMIT 1',
+      [verified.email.toLowerCase()]
+    );
+    if (byEmail.rowCount && byEmail.rows[0] && byEmail.rows[0].status === 'approved') {
+      return {
+        sub: verified.sub,
+        email: verified.email.toLowerCase(),
+        isMasterAdmin: verified.email.toLowerCase() === ADMIN_EMAIL
+      };
+    }
+  }
+
+  res.status(403).json({ success: false, error: 'Admin approval is required to access the dashboard.' });
+  return null;
+}
+
+async function requireAdmin(req: express.Request, res: express.Response): Promise<{
+  sub: string;
+  email: string;
+} | null> {
+  const verified = await verifyClerkBearerToken(req.headers.authorization);
+  if (!verified) {
+    res.status(401).json({ success: false, error: 'Authentication required.' });
+    return null;
+  }
+
+  if (verified.email && verified.email.toLowerCase() === ADMIN_EMAIL) {
+    return { sub: verified.sub, email: ADMIN_EMAIL };
+  }
+
+  const adminCheck = await pool.query(
+    `SELECT email FROM user_access_requests
+     WHERE clerk_user_id = $1 AND LOWER(email) = $2 AND status = 'approved' AND role = 'admin'
+     LIMIT 1`,
+    [verified.sub, ADMIN_EMAIL]
+  );
+
+  if (!adminCheck.rowCount || adminCheck.rowCount === 0) {
+    res.status(403).json({
+      success: false,
+      error: `Only Master Admin (${ADMIN_EMAIL}) is authorized to manage access permissions.`
+    });
+    return null;
+  }
+
+  return { sub: verified.sub, email: ADMIN_EMAIL };
+}
+
+// Access Control & Admin Approval Endpoints
+app.post('/api/access/check', async (req, res) => {
+  const verified = await verifyClerkBearerToken(req.headers.authorization);
+  if (!verified) {
+    return res.status(401).json({ success: false, error: 'Invalid or missing Clerk session token.' });
+  }
+
+  const bodyEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const displayName =
+    typeof req.body?.displayName === 'string' ? req.body.displayName.trim().slice(0, 200) : '';
+  const photoUrl =
+    typeof req.body?.photoUrl === 'string' ? req.body.photoUrl.trim().slice(0, 1000) : null;
+
+  try {
+    // 1. Check if this Clerk user ID is already bound to an access record
+    const existingBySub = await pool.query(
+      'SELECT * FROM user_access_requests WHERE clerk_user_id = $1 LIMIT 1',
+      [verified.sub]
+    );
+
+    let record: any = existingBySub.rows[0] || null;
+
+    if (record) {
+      // Only allow email update if cryptographically/API-verified by Clerk
+      const effectiveEmail = verified.email ? verified.email.toLowerCase() : String(record.email).toLowerCase();
+      const isAdmin = effectiveEmail === ADMIN_EMAIL;
+
+      await pool.query(
+        `UPDATE user_access_requests
+         SET display_name = COALESCE(NULLIF($1, ''), display_name),
+             photo_url = COALESCE($2, photo_url),
+             email = $3,
+             status = CASE WHEN $4 THEN 'approved' ELSE status END,
+             role = CASE WHEN $4 THEN 'admin' ELSE role END
+         WHERE id = $5`,
+        [displayName, photoUrl, effectiveEmail, isAdmin, record.id]
+      );
+
+      const refreshed = await pool.query('SELECT * FROM user_access_requests WHERE id = $1', [record.id]);
+      record = refreshed.rows[0];
+    } else {
+      const candidateEmail = (verified.email || bodyEmail).toLowerCase();
+      if (!candidateEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidateEmail)) {
+        return res.status(400).json({ success: false, error: 'Valid account email is required.' });
+      }
+
+      const existingByEmail = await pool.query(
+        'SELECT * FROM user_access_requests WHERE LOWER(email) = $1 LIMIT 1',
+        [candidateEmail]
+      );
+
+      if (existingByEmail.rowCount && existingByEmail.rows[0]) {
+        const emailRow = existingByEmail.rows[0];
+        if (emailRow.clerk_user_id && emailRow.clerk_user_id !== verified.sub) {
+          return res.status(403).json({
+            success: false,
+            error: 'This email address is already linked to a different Clerk account.'
+          });
+        }
+
+        const isAdmin = candidateEmail === ADMIN_EMAIL;
+        await pool.query(
+          `UPDATE user_access_requests
+           SET clerk_user_id = $1,
+               display_name = COALESCE(NULLIF($2, ''), display_name),
+               photo_url = COALESCE($3, photo_url),
+               status = CASE WHEN $4 THEN 'approved' ELSE status END,
+               role = CASE WHEN $4 THEN 'admin' ELSE role END
+           WHERE id = $5`,
+          [verified.sub, displayName, photoUrl, isAdmin, emailRow.id]
+        );
+        const refreshed = await pool.query('SELECT * FROM user_access_requests WHERE id = $1', [emailRow.id]);
+        record = refreshed.rows[0];
+      } else {
+        const isAdmin = candidateEmail === ADMIN_EMAIL;
+        const newId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const initialStatus = isAdmin ? 'approved' : 'pending';
+        const initialRole = isAdmin ? 'admin' : 'staff';
+
+        await pool.query(
+          `INSERT INTO user_access_requests (
+             id, clerk_user_id, email, display_name, photo_url, status, role, reviewed_at, reviewed_by
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [
+            newId,
+            verified.sub,
+            candidateEmail,
+            displayName || candidateEmail.split('@')[0],
+            photoUrl,
+            initialStatus,
+            initialRole,
+            isAdmin ? new Date() : null,
+            isAdmin ? ADMIN_EMAIL : null
+          ]
+        );
+        const created = await pool.query('SELECT * FROM user_access_requests WHERE id = $1', [newId]);
+        record = created.rows[0];
+      }
+    }
+
+    const recordEmail = String(record.email || '').toLowerCase();
+    const isMasterAdmin = recordEmail === ADMIN_EMAIL;
+
+    let pendingCount = 0;
+    if (isMasterAdmin) {
+      const pendingRes = await pool.query(
+        "SELECT COUNT(*) as count FROM user_access_requests WHERE status = 'pending'"
+      );
+      pendingCount = parseInt(pendingRes.rows[0].count, 10) || 0;
+    }
+
+    res.json({
+      success: true,
+      status: isMasterAdmin ? 'approved' : record.status,
+      isMasterAdmin,
+      email: recordEmail,
+      pendingCount
+    });
+  } catch (err: any) {
+    console.error('[Access Check Error]:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/access/requests', async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+
+  try {
+    const result = await pool.query(`
+      SELECT id, clerk_user_id, email, display_name, photo_url, status, role, requested_at, reviewed_at, reviewed_by
+      FROM user_access_requests
+      ORDER BY
+        CASE status
+          WHEN 'pending' THEN 0
+          WHEN 'approved' THEN 1
+          ELSE 2
+        END,
+        requested_at DESC
+    `);
+
+    const requests = result.rows.map((r) => ({
+      id: r.id,
+      clerkUserId: r.clerk_user_id,
+      email: r.email,
+      displayName: r.display_name || r.email.split('@')[0],
+      photoUrl: r.photo_url || undefined,
+      status: r.status,
+      role: r.role,
+      requestedAt: r.requested_at,
+      reviewedAt: r.reviewed_at || undefined,
+      reviewedBy: r.reviewed_by || undefined
+    }));
+
+    res.json({ success: true, requests });
+  } catch (err: any) {
+    console.error('[List Access Requests Error]:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/access/approve', async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+
+  const id = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  if (!id && !email) {
+    return res.status(400).json({ success: false, error: 'Request id or email is required.' });
+  }
+
+  try {
+    const result = id
+      ? await pool.query(
+          `UPDATE user_access_requests
+           SET status = 'approved', reviewed_at = CURRENT_TIMESTAMP, reviewed_by = $1
+           WHERE id = $2`,
+          [admin.email, id]
+        )
+      : await pool.query(
+          `UPDATE user_access_requests
+           SET status = 'approved', reviewed_at = CURRENT_TIMESTAMP, reviewed_by = $1
+           WHERE LOWER(email) = $2`,
+          [admin.email, email]
+        );
+
+    if (!result.rowCount) {
+      return res.status(404).json({ success: false, error: 'Access request not found.' });
+    }
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[Approve Access Error]:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/access/reject', async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+
+  const id = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  if (!id && !email) {
+    return res.status(400).json({ success: false, error: 'Request id or email is required.' });
+  }
+
+  try {
+    const result = id
+      ? await pool.query(
+          `UPDATE user_access_requests
+           SET status = 'rejected', reviewed_at = CURRENT_TIMESTAMP, reviewed_by = $1
+           WHERE id = $2 AND LOWER(email) != $3`,
+          [admin.email, id, ADMIN_EMAIL]
+        )
+      : await pool.query(
+          `UPDATE user_access_requests
+           SET status = 'rejected', reviewed_at = CURRENT_TIMESTAMP, reviewed_by = $1
+           WHERE LOWER(email) = $2 AND LOWER(email) != $3`,
+          [admin.email, email, ADMIN_EMAIL]
+        );
+
+    if (!result.rowCount) {
+      return res.status(400).json({ success: false, error: 'Cannot reject Master Admin or record not found.' });
+    }
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[Reject Access Error]:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/access/preapprove', async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const displayName =
+    typeof req.body?.displayName === 'string' ? req.body.displayName.trim().slice(0, 200) : '';
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ success: false, error: 'Please enter a valid email address.' });
+  }
+
+  try {
+    const isAdminEmail = email === ADMIN_EMAIL;
+    const newId = `pre-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    await pool.query(
+      `INSERT INTO user_access_requests (
+         id, email, display_name, status, role, reviewed_at, reviewed_by
+       ) VALUES ($1, $2, $3, 'approved', $4, CURRENT_TIMESTAMP, $5)
+       ON CONFLICT (email) DO UPDATE SET
+         status = 'approved',
+         display_name = COALESCE(NULLIF(EXCLUDED.display_name, ''), user_access_requests.display_name),
+         reviewed_at = CURRENT_TIMESTAMP,
+         reviewed_by = EXCLUDED.reviewed_by`,
+      [newId, email, displayName || email.split('@')[0], isAdminEmail ? 'admin' : 'staff', admin.email]
+    );
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[Pre-approve Access Error]:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.delete('/api/access/:id', async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+
+  const { id } = req.params;
+  try {
+    const result = await pool.query(
+      'DELETE FROM user_access_requests WHERE id = $1 AND LOWER(email) != $2',
+      [id, ADMIN_EMAIL]
+    );
+    if (!result.rowCount) {
+      return res.status(400).json({ success: false, error: 'Cannot delete Master Admin or record not found.' });
+    }
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('[Delete Access Error]:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
 });
 
 // API Routes
@@ -43,6 +419,14 @@ app.get('/api/health', async (req, res) => {
       error: error.message
     });
   }
+});
+
+// Require approved Clerk user for all CRM data & mutation routes below
+app.use('/api', async (req, res, next) => {
+  const approved = await requireApprovedUser(req, res);
+  if (!approved) return;
+  (req as any).authUser = approved;
+  next();
 });
 
 // Full Sync endpoint (fetches all entities)
@@ -764,6 +1148,8 @@ app.put('/api/company', async (req, res) => {
 });
 
 app.post('/api/reset-data', async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
   try {
     await seedDatabase();
     res.json({ success: true, message: 'Database reset to default seeds.' });

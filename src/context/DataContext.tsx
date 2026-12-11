@@ -21,6 +21,7 @@ import {
   INITIAL_STOCK_ADJUSTMENTS,
   DEFAULT_COMPANY
 } from '../mockData';
+import { useAuth } from './AuthContext';
 
 export interface DatabaseStatus {
   connected: boolean;
@@ -145,12 +146,24 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const { getAuthHeaders } = useAuth();
+
+  const authFetch = useCallback(async (url: string, options: RequestInit = {}) => {
+    const authHeaders = await getAuthHeaders();
+    return fetch(url, {
+      ...options,
+      headers: {
+        ...authHeaders,
+        ...(options.headers || {})
+      }
+    });
+  }, [getAuthHeaders]);
 
   // Sync with Neon Backend API
   const refreshFromDb = useCallback(async () => {
     setIsSyncing(true);
     try {
-      const response = await fetch('/api/sync');
+      const response = await authFetch('/api/sync');
       if (!response.ok) {
         throw new Error(`Server returned ${response.status}`);
       }
@@ -183,7 +196,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setIsSyncing(false);
     }
-  }, []);
+  }, [authFetch]);
 
   // Initial load from Neon
   useEffect(() => {
@@ -257,7 +270,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     // Persist to Neon DB
-    fetch('/api/products', {
+    authFetch('/api/products', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newProduct)
@@ -279,7 +292,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }));
 
     // Persist to Neon DB
-    fetch(`/api/products/${id}`, {
+    authFetch(`/api/products/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates)
@@ -290,7 +303,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProducts(prev => prev.filter(p => p.id !== id));
 
     // Persist to Neon DB
-    fetch(`/api/products/${id}`, {
+    authFetch(`/api/products/${id}`, {
       method: 'DELETE'
     }).catch(err => console.error('[Neon DB Error]:', err));
   };
@@ -321,7 +334,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setStockAdjustments(prev => [adjustment, ...prev]);
 
     // Persist to Neon DB
-    fetch(`/api/products/${productId}/adjust-stock`, {
+    authFetch(`/api/products/${productId}/adjust-stock`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ quantityDelta, reason, type, adjustedBy })
@@ -342,7 +355,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCustomers(prev => [newCustomer, ...prev]);
 
     // Persist to Neon DB
-    fetch('/api/customers', {
+    authFetch('/api/customers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newCustomer)
@@ -355,7 +368,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCustomers(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
 
     // Persist to Neon DB
-    fetch(`/api/customers/${id}`, {
+    authFetch(`/api/customers/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates)
@@ -366,7 +379,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCustomers(prev => prev.filter(c => c.id !== id));
 
     // Persist to Neon DB
-    fetch(`/api/customers/${id}`, {
+    authFetch(`/api/customers/${id}`, {
       method: 'DELETE'
     }).catch(err => console.error('[Neon DB Error]:', err));
   };
@@ -413,7 +426,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
 
       try {
-        const custRes = await fetch('/api/customers', {
+        const custRes = await authFetch('/api/customers', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(createdCustomer)
@@ -437,7 +450,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // Persist invoice to Neon DB first so server validation/transaction is verified
     try {
-      const invRes = await fetch('/api/invoices', {
+      const invRes = await authFetch('/api/invoices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newInvoice)
@@ -537,7 +550,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }));
 
     // Persist to Neon DB
-    fetch(`/api/invoices/${id}/status`, {
+    authFetch(`/api/invoices/${id}/status`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status, paidAmount })
@@ -548,7 +561,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setInvoices(prev => prev.filter(inv => inv.id !== id));
 
     // Persist to Neon DB
-    fetch(`/api/invoices/${id}`, {
+    authFetch(`/api/invoices/${id}`, {
       method: 'DELETE'
     }).catch(err => console.error('[Neon DB Error]:', err));
   };
@@ -564,7 +577,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setEmployees(prev => [newEmp, ...prev]);
 
     // Persist to Neon DB
-    fetch('/api/employees', {
+    authFetch('/api/employees', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newEmp)
@@ -577,7 +590,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setEmployees(prev => prev.map(e => e.id === id ? { ...e, ...updates } : e));
 
     // Persist to Neon DB
-    fetch(`/api/employees/${id}`, {
+    authFetch(`/api/employees/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates)
@@ -588,7 +601,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setEmployees(prev => prev.filter(e => e.id !== id));
 
     // Persist to Neon DB
-    fetch(`/api/employees/${id}`, {
+    authFetch(`/api/employees/${id}`, {
       method: 'DELETE'
     }).catch(err => console.error('[Neon DB Error]:', err));
   };
@@ -602,7 +615,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setEarlySalaryAdvances(prev => [newAdv, ...prev]);
 
     // Persist to Neon DB
-    fetch('/api/early-salary', {
+    authFetch('/api/early-salary', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newAdv)
@@ -617,7 +630,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } : a));
 
     // Persist to Neon DB
-    fetch(`/api/early-salary/${id}`, {
+    authFetch(`/api/early-salary/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status, disbursedDate })
@@ -632,7 +645,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setBonuses(prev => [newBonus, ...prev]);
 
     // Persist to Neon DB
-    fetch('/api/bonuses', {
+    authFetch('/api/bonuses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newBonus)
@@ -687,7 +700,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateSalaryPaymentStatus = (id: string, status: SalaryPayment['status']) => {
     setSalaryPayments(prev => prev.map(s => s.id === id ? { ...s, status } : s));
 
-    fetch(`/api/payroll/${id}`, {
+    authFetch(`/api/payroll/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status })
@@ -697,7 +710,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateCompany = (updates: Partial<CompanyProfile>) => {
     setCompany(prev => ({ ...prev, ...updates }));
 
-    fetch('/api/company', {
+    authFetch('/api/company', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates)
@@ -706,7 +719,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const resetToDefaultData = async () => {
     try {
-      await fetch('/api/reset-data', { method: 'POST' });
+      await authFetch('/api/reset-data', { method: 'POST' });
     } catch (e) {
       console.warn('Backend reset call:', e);
     }

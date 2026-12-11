@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { DataProvider, useData } from './context/DataContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginScreen } from './components/Auth/LoginScreen';
+import { AccessPendingScreen } from './components/Auth/AccessPendingScreen';
+import { AccessRequestsTab } from './components/Auth/AccessRequestsTab';
 import { Sidebar, ActiveTab } from './components/Sidebar';
 import { Header } from './components/Header';
 import { OverviewTab } from './components/Dashboard/OverviewTab';
@@ -19,7 +21,7 @@ import { SeedProduct, CustomerLead, InvoiceDetails } from './types';
 import { motion, AnimatePresence } from 'motion/react';
 
 function DashboardApp() {
-  const { user, loading } = useAuth();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [searchQuery, setSearchQuery] = useState('');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -39,29 +41,6 @@ function DashboardApp() {
 
   // Invoice preview modal
   const [previewInvoice, setPreviewInvoice] = useState<InvoiceDetails | null>(null);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen w-full bg-[#F5F5F7] flex flex-col items-center justify-center p-6">
-        <div className="flex flex-col items-center gap-4">
-          <img
-            src="/assets/aistudio/IMG-20261009-WA0000_7f6c8d89.jpg"
-            alt="সুজলা সীড ফার্ম"
-            className="w-16 h-16 rounded-full object-cover shadow-lg border border-amber-200/80 bg-white animate-pulse"
-          />
-          <div className="text-center">
-            <h2 className="text-sm font-bold text-gray-900 tracking-tight">Loading সুজলা সীড ফার্ম CRM</h2>
-            <p className="text-xs text-gray-400 mt-0.5">Authenticating session securely...</p>
-          </div>
-          <div className="w-6 h-6 border-2 border-gray-300 border-t-emerald-600 rounded-full animate-spin mt-2" />
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <LoginScreen />;
-  }
 
   // Handle sale triggers
   const handleOpenSaleForProduct = (product: SeedProduct) => {
@@ -179,6 +158,10 @@ function DashboardApp() {
               {activeTab === 'reports' && (
                 <ReportsTab />
               )}
+
+              {activeTab === 'access' && user?.isMasterAdmin && (
+                <AccessRequestsTab />
+              )}
             </motion.div>
           </AnimatePresence>
         </main>
@@ -279,12 +262,47 @@ function DashboardApp() {
   );
 }
 
+function AuthGate() {
+  const { user, loading, accessStatus } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen w-full bg-[#F5F5F7] flex flex-col items-center justify-center p-6">
+        <div className="flex flex-col items-center gap-4">
+          <img
+            src="/assets/aistudio/IMG-20261009-WA0000_7f6c8d89.jpg"
+            alt="সুজলা সীড ফার্ম"
+            className="w-16 h-16 rounded-full object-cover shadow-lg border border-amber-200/80 bg-white animate-pulse"
+          />
+          <div className="text-center">
+            <h2 className="text-sm font-bold text-gray-900 tracking-tight">Loading সুজলা সীড ফার্ম CRM</h2>
+            <p className="text-xs text-gray-400 mt-0.5">Authenticating session securely...</p>
+          </div>
+          <div className="w-6 h-6 border-2 border-gray-300 border-t-emerald-600 rounded-full animate-spin mt-2" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginScreen />;
+  }
+
+  if (accessStatus !== 'approved') {
+    return <AccessPendingScreen />;
+  }
+
+  return (
+    <DataProvider>
+      <DashboardApp />
+    </DataProvider>
+  );
+}
+
 export default function App() {
   return (
     <AuthProvider>
-      <DataProvider>
-        <DashboardApp />
-      </DataProvider>
+      <AuthGate />
     </AuthProvider>
   );
 }

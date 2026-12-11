@@ -703,7 +703,128 @@ export const INITIAL_PRODUCTS: SeedProduct[] = [
   }
 ];
 
-export const INITIAL_CUSTOMERS: CustomerLead[] = [];
+const RAW_IMPORTED_CUSTOMERS: Array<{
+  id: number;
+  name: string | null;
+  shop_name: string | null;
+  contact_no: string;
+  address: string | null;
+}> = [
+  { id: 1, name: "Abu Saleh", shop_name: "Abu Saleh", contact_no: "01725-718312", address: "Churamonkati" },
+  { id: 2, name: "Ajoy Biswas", shop_name: "Ajoy Beej Vander", contact_no: "01739-696625", address: "Magura" },
+  { id: 3, name: "Alok Kundu", shop_name: "MS Alok Kundu", contact_no: "01711-217656", address: "Narail" },
+  { id: 4, name: "Anower Hossain", shop_name: null, contact_no: "01716-400507", address: "Solkupa" },
+  { id: 5, name: "Asif", shop_name: "Asif Beej vander", contact_no: "01920-921936", address: "Karpasdanga" },
+  { id: 6, name: "Aslam", shop_name: null, contact_no: "01714-674393", address: "Veramara" },
+  { id: 7, name: "Aziz", shop_name: "Aziz Trader", contact_no: "01712-291021", address: "Sabdalpur" },
+  { id: 8, name: "Babul Hossain", shop_name: null, contact_no: "01739-450066", address: "Dinajpur, thakurgao" },
+  { id: 9, name: "Bishwanath", shop_name: null, contact_no: "01966-564527", address: "Amadi Bazar" },
+  { id: 10, name: "Biswas Beej Vander", shop_name: "Biswas Beej Vander", contact_no: "01712-010405", address: "Sorojgonj" },
+  { id: 11, name: null, shop_name: "Bishaws Beej Vander", contact_no: "01982-654445", address: "Monirampur" },
+  { id: 12, name: "Selim Khan", shop_name: "Bismillah Trader", contact_no: "01930-821858", address: "Khulna" },
+  { id: 13, name: "Bivash", shop_name: null, contact_no: "01711-047276", address: "Budhata" },
+  { id: 14, name: "Kamrul", shop_name: "Bulu Beej Vander", contact_no: "01712-120479", address: "Chawgasa" },
+  { id: 15, name: null, shop_name: "Bakul Beej Vander", contact_no: "01743-999551", address: "Chawgasa" },
+  { id: 16, name: "Borkot", shop_name: null, contact_no: "01718-450530", address: "Chawgasa" },
+  { id: 17, name: "Binay Sarker", shop_name: "Bosonto Beej Vander", contact_no: "01741-578578", address: "ManikGonj" },
+  { id: 18, name: "Deb Bishaws", shop_name: "Southest", contact_no: "01977-953789", address: "Khulna" },
+  { id: 19, name: "Dhritimoy Sarder", shop_name: null, contact_no: "01711-025955", address: "Dakop" },
+  { id: 20, name: "Elahi", shop_name: null, contact_no: "01927-422958", address: "Chuadanga" },
+  { id: 21, name: "Elias Hossain", shop_name: null, contact_no: "01713-912135", address: "Dumuria" },
+  { id: 22, name: "Eshak", shop_name: null, contact_no: "01718-264309", address: "Jibonnagor" },
+  { id: 23, name: null, shop_name: "Fatema Beej Vander", contact_no: "01711-380490", address: "Fokirhat" },
+  { id: 24, name: "Farhad", shop_name: null, contact_no: "01953-690781", address: "Bazar" },
+  { id: 25, name: null, shop_name: "Fresh Beej Vander", contact_no: "01927-030795", address: "Navaron" },
+  { id: 26, name: "Hasan", shop_name: "Hasan Seed", contact_no: "01712-810034", address: "Jhenaidah" },
+  { id: 27, name: "Hasanur", shop_name: null, contact_no: "01711-467660", address: "Chawgasa" },
+  { id: 28, name: null, shop_name: "Hasem Beej Vander", contact_no: "01724-889504", address: "Komol pur" },
+  { id: 29, name: "Hasibul", shop_name: null, contact_no: "01739-779806", address: "Dakbangla" },
+  { id: 30, name: "Hasibul", shop_name: null, contact_no: "01985-518540", address: "Dumuria" },
+  { id: 31, name: "Hawladar", shop_name: "Masum Billah", contact_no: "01729-376888", address: "Sorojgonj" },
+  { id: 32, name: "Hossen Ali", shop_name: null, contact_no: "01720-262919", address: "Kesobpur" },
+  { id: 33, name: "Pavel", shop_name: "Jhenaidah nursery", contact_no: "01723-910149", address: "Jhenaidah" },
+  { id: 34, name: null, shop_name: "Joya Beej Vander", contact_no: "01714-904041", address: "Jibonnagor" },
+  { id: 35, name: "Kamal Hossain", shop_name: null, contact_no: "01716-177528", address: "Dasuria" },
+  { id: 36, name: "Kesob Sadu", shop_name: "Mukundo varity Store", contact_no: "01713-918989", address: "Patkelghata" },
+  { id: 37, name: "Tito", shop_name: "Khulna Krishi store", contact_no: "01913-919249", address: "Khulna" },
+  { id: 38, name: "Ripon Hossen", shop_name: "Kopotakho Beej Vander", contact_no: "01714-478914", address: "Jashore" },
+  { id: 39, name: null, shop_name: "Krishok Bondu", contact_no: "01724-131726", address: "Alomdanga" },
+  { id: 40, name: null, shop_name: "Lavlu Entar Prize", contact_no: "01716-875558", address: "Khajura" },
+  { id: 41, name: "Lipon Sha", shop_name: null, contact_no: "01737-400043", address: "Nakol" },
+  { id: 42, name: "Liton Sha", shop_name: null, contact_no: "01713-918273", address: "Nakol" },
+  { id: 43, name: "Liton", shop_name: null, contact_no: "01734-579947", address: "Shamnagor" },
+  { id: 44, name: "Arafil", shop_name: "MK Seed", contact_no: "01716-848683", address: "Bazar" },
+  { id: 45, name: null, shop_name: "Mama Vagne Beej", contact_no: "01711-131269", address: "Bagasra" },
+  { id: 46, name: "Mithun Gaji", shop_name: null, contact_no: "01919-467930", address: "Kopilmuni" },
+  { id: 47, name: "Monirul Islam", shop_name: null, contact_no: "01712-083105", address: "Dumuria" },
+  { id: 48, name: "Mufajeel", shop_name: null, contact_no: "01719-267675", address: "Vatoy Bazar" },
+  { id: 49, name: "Nahid", shop_name: null, contact_no: "01610-340563", address: "Boro bazar Khulna" },
+  { id: 50, name: "Nahid", shop_name: null, contact_no: "01718-632751", address: "Fakir Hat" },
+  { id: 51, name: "Nazrul Islam", shop_name: null, contact_no: "01718-773739", address: "Sholkupa" },
+  { id: 52, name: "Pagol(kala) Bishaws", shop_name: null, contact_no: "01999-778839", address: "Lohagora" },
+  { id: 53, name: "Pal Traders", shop_name: null, contact_no: "01711-372661", address: "Kopilmuni" },
+  { id: 54, name: "Ponkoj", shop_name: null, contact_no: "01728-907857", address: "Manikgonj" },
+  { id: 55, name: "Poritos", shop_name: null, contact_no: "01720-510989", address: "Parulgasa" },
+  { id: 56, name: "Rafat", shop_name: "Beej Vander", contact_no: "XXXXXXXXXXX", address: "Jibonagor" },
+  { id: 57, name: "Rahela", shop_name: null, contact_no: "Xxxxxxxxxxxxx", address: "Jessore" },
+  { id: 58, name: "Rasel", shop_name: "Beej Vander", contact_no: "01746-245011", address: "Patkelghata" },
+  { id: 59, name: "Razzak", shop_name: null, contact_no: "01761-616084", address: "Chuadanga" },
+  { id: 60, name: "Robin", shop_name: null, contact_no: "01720-655226", address: "Bazar" },
+  { id: 61, name: "Robin", shop_name: null, contact_no: "01925-361568", address: "Bejpara" },
+  { id: 62, name: "Rofikul", shop_name: null, contact_no: "01914-184614", address: "Dakbangla" },
+  { id: 63, name: "Ronoke", shop_name: null, contact_no: "01762-759545", address: "Mirpur" },
+  { id: 64, name: "Selim", shop_name: null, contact_no: "01322-504885", address: "Meherpur" },
+  { id: 65, name: "Sathi", shop_name: null, contact_no: "01716-703002", address: "Barobazar" },
+  { id: 66, name: "Shomitra", shop_name: null, contact_no: "XXXXXXXXXXX", address: "Magura" },
+  { id: 67, name: "Shain Hosain", shop_name: null, contact_no: "Xxxxxxxxxxxxx", address: "Kustia" },
+  { id: 68, name: "Shake Traders", shop_name: "Pintu", contact_no: "01714-779785", address: null },
+  { id: 69, name: "Mokka Traders", shop_name: "Rintu", contact_no: "01774-986414", address: "KOLAROYA" },
+  { id: 70, name: "Sherekul", shop_name: null, contact_no: "01728-953311", address: "Kaligonj" },
+  { id: 71, name: "Shaiful Islam", shop_name: null, contact_no: "01305-424758", address: "Meher Pur" },
+  { id: 72, name: "Shonkor", shop_name: null, contact_no: "Xxxxxxxxxxxxx", address: "Churamon kati" },
+  { id: 73, name: "Shopon", shop_name: null, contact_no: "01714-509631", address: "Bazar" },
+  { id: 74, name: "Shopon Bishaws", shop_name: null, contact_no: "Xxxxxxxxxxxxx", address: "Pirojpur" },
+  { id: 75, name: "Shohid", shop_name: "Beej Vander", contact_no: "01711-156020", address: "jhineda" },
+  { id: 76, name: "Sokti podo", shop_name: null, contact_no: "xxxxxxxxxxxxx", address: "Ganna Bazar" },
+  { id: 77, name: "Soliman Hossain", shop_name: null, contact_no: "xxxxxxxxxxxxx", address: "satkhira" },
+  { id: 78, name: "Soriful", shop_name: null, contact_no: "xxxxxxxxxxxxx", address: "Bazar" },
+  { id: 79, name: "Soylen", shop_name: null, contact_no: "01725-626079", address: "Alomdanga" },
+  { id: 80, name: "Square Seeds", shop_name: "Hasan Ali", contact_no: "01713-336733", address: "jessore" },
+  { id: 81, name: "Subas", shop_name: null, contact_no: "01798-777665", address: "Dakop" },
+  { id: 82, name: "Sujit", shop_name: null, contact_no: "01990-270319", address: "Dakop" },
+  { id: 83, name: "Toron Datta", shop_name: null, contact_no: "01718-259427", address: "Forid Pur" },
+  { id: 84, name: "Uttam", shop_name: "Beej Vander", contact_no: "01717-409776", address: "Hatgopalpur" },
+  { id: 85, name: "Bhai Bhai Beej Vander", shop_name: "Abul Hossen", contact_no: "01711-988172", address: "Bagasra" },
+  { id: 86, name: "Vorot Ganguli", shop_name: null, contact_no: "01712-714822", address: "Dakbangla" },
+  { id: 87, name: "Zahid", shop_name: "Beej Vander", contact_no: "01301-338367", address: "Khulna" },
+  { id: 88, name: "Zia", shop_name: null, contact_no: "01712-012646", address: "Bretty para" }
+];
+
+export const INITIAL_CUSTOMERS: CustomerLead[] = RAW_IMPORTED_CUSTOMERS.map((r) => {
+  const cleanName = (r.name || r.shop_name || `Customer ${r.id}`).trim();
+  const cleanShop = (r.shop_name || '').trim();
+  const cleanPhone = /^x+$/i.test((r.contact_no || '').trim()) ? '' : (r.contact_no || '').trim();
+  const cleanAddress = (r.address || '').trim();
+  const isShopOrTrader =
+    Boolean(cleanShop) || /trader|beej|vander|seed|store/i.test(cleanName);
+
+  return {
+    id: `cust-import-${String(r.id).padStart(2, '0')}`,
+    name: cleanName,
+    companyName: cleanShop,
+    phone: cleanPhone,
+    email: '',
+    address: cleanAddress,
+    city: cleanAddress || 'Not Specified',
+    state: 'Bangladesh',
+    zipCode: '',
+    customerType: isShopOrTrader ? 'Retail Dealer' : 'Individual Farmer',
+    leadStatus: 'Active Customer',
+    totalOrdersCount: 0,
+    totalSpent: 0,
+    createdAt: '2026-12-10'
+  };
+});
 
 export const INITIAL_INVOICES: InvoiceDetails[] = [];
 

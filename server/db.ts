@@ -198,7 +198,28 @@ export async function initDatabase() {
         bank_account VARCHAR(255),
         routing_number VARCHAR(100)
       );
+
+      CREATE TABLE IF NOT EXISTS user_access_requests (
+        id VARCHAR(128) PRIMARY KEY,
+        clerk_user_id VARCHAR(128),
+        email VARCHAR(255) UNIQUE NOT NULL,
+        display_name VARCHAR(255),
+        photo_url TEXT,
+        status VARCHAR(32) NOT NULL DEFAULT 'pending',
+        role VARCHAR(32) NOT NULL DEFAULT 'staff',
+        requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        reviewed_at TIMESTAMP,
+        reviewed_by VARCHAR(255)
+      );
     `);
+
+    // Ensure Master Admin (sujalaseed@gmail.com) is always registered and approved
+    await client.query(
+      `INSERT INTO user_access_requests (id, email, display_name, status, role, reviewed_at, reviewed_by)
+       VALUES ($1, $2, $3, 'approved', 'admin', CURRENT_TIMESTAMP, $2)
+       ON CONFLICT (email) DO UPDATE SET status = 'approved', role = 'admin'`,
+      ['admin-sujalaseed', 'sujalaseed@gmail.com', 'Master Admin (Sujala Seed Farm)']
+    );
 
     // Check if initial seeding is needed or legacy short mock data (e.g. prod-1..prod-999) needs replacement
     const countCheck = await client.query('SELECT COUNT(*) as count FROM products');

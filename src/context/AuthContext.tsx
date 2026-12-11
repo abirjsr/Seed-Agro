@@ -1,7 +1,15 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+/// <reference types="vite/client" />
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import {
+  ClerkProvider,
+  useUser,
+  useClerk,
+  useAuth as useClerkAuth
+} from '@clerk/react';
 
 export const AUTHORIZED_EMAIL = 'sujalaseed@gmail.com';
-export const DEFAULT_MASTER_PASS = 'Sujalaseed121**';
+
+export type AccessStatus = 'idle' | 'checking' | 'approved' | 'pending' | 'rejected';
 
 export interface AppUser {
   uid: string;
@@ -15,167 +23,152 @@ export interface AppUser {
 interface AuthContextType {
   user: AppUser | null;
   loading: boolean;
+  clerkEnabled: boolean;
+  accessStatus: AccessStatus;
+  pendingRequestsCount: number;
   error: string | null;
-  currentPassword: string;
   clearError: () => void;
-  signInWithPassword: (email: string, pass: string) => Promise<void>;
-  requestGoogleEmailOTP: (email: string) => Promise<{ success: boolean; otp?: string; message: string }>;
-  verifyOTPAndResetPassword: (email: string, otp: string, newPassword: string) => Promise<{ success: boolean; message: string }>;
-  logout: () => void;
+  refreshAccessStatus: () => Promise<void>;
+  getAuthHeaders: () => Promise<Record<string, string>>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const SESSION_KEY = 'sujala_seed_crm_session';
-const PASS_KEY = 'sujala_seed_crm_master_pass';
-const OTP_STORE_KEY = 'sujala_seed_crm_otp_data';
-
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AppUser | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+const ClerkAuthBridge: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user: clerkUser, isLoaded: userLoaded } = useUser();
+  const { isLoaded: authLoaded, getToken } = useClerkAuth();
+  const { signOut } = useClerk();
   const [error, setError] = useState<string | null>(null);
-  const [currentPassword, setCurrentPassword] = useState<string>(() => {
-    return localStorage.getItem(PASS_KEY) || DEFAULT_MASTER_PASS;
-  });
+  const [accessStatus, setAccessStatus] = useState<AccessStatus>('idle');
+  const [pendingRequestsCount, setPendingRequestsCount] = useState<number>(0);
 
-  // Restore authenticated session on mount
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(SESSION_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.email?.toLowerCase() === AUTHORIZED_EMAIL.toLowerCase()) {
-          setUser(parsed);
-        } else {
-          localStorage.removeItem(SESSION_KEY);
-        }
+  const loading = !userLoaded || !authLoaded;
+
+  const userEmail = clerkUser
+    ? (
+        clerkUser.primaryEmailAddress?.emailAddress ||
+        clerkUser.emailAddresses?.[0]?.emailAddress ||
+        ''
+      )
+        .trim()
+        .toLowerCase()
+    : '';
+
+  const isMasterAdmin = Boolean(userEmail && userEmail === AUTHORIZED_EMAIL);
+
+  const user: AppUser | null = clerkUser
+    ? {
+        uid: clerkUser.id,
+        email: userEmail,
+        displayName:
+          clerkUser.fullName ||
+          clerkUser.firstName ||
+          clerkUser.username ||
+          userEmail.split('@')[0] ||
+          'Staff User',
+        isMasterAdmin,
+        photoURL: clerkUser.imageUrl || undefined,
+        avatarColor: isMasterAdmin ? 'bg-emerald-600' : 'bg-blue-600'
       }
-    } catch (e) {
-      localStorage.removeItem(SESSION_KEY);
-    } finally {
-      setLoading(false);
+    : null;
+
+  const getAuthHeaders = useCallback(async (): Promise<Record<string, string>> => {
+    try {
+      const token = await getToken();
+      if (token) {
+        return { Authorization: `Bearer ${token}` };
+      }
+    } catch {
+      // Ignore token retrieval error
     }
-  }, []);
+    return {};
+  }, [getToken]);
 
-  const clearError = () => setError(null);
+  const checkAccess = useCallback(async () => {
+    if (!clerkUser) {
+      setAccessStatus('idle');
+      setPendingRequestsCount(0);
+      return;
+    }
 
-  const signInWithPassword = async (email: string, pass: string) => {
+    if (!isMasterAdmin) {
+      setAccessStatus((prev) => (prev === 'approved' || prev === 'rejected' ? prev : 'checking'));
+    }
+
+    try {
+      const token = await getToken();
+      if (!token) {
+        setAccessStatus(isMasterAdmin ? 'approved' : 'pending');
+        return;
+      }
+
+      const res = await fetch('/api/access/check', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          email: userEmail,
+          displayName:
+            clerkUser.fullName ||
+            clerkUser.firstName ||
+            clerkUser.username ||
+            userEmail.split('@')[0] ||
+            '',
+          photoUrl: clerkUser.imageUrl || null
+        })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data?.error || 'Unable to verify dashboard permission.');
+        setAccessStatus(isMasterAdmin ? 'approved' : 'pending');
+        return;
+      }
+
+      setError(null);
+      if (isMasterAdmin || data.isMasterAdmin) {
+        setAccessStatus('approved');
+        setPendingRequestsCount(typeof data.pendingCount === 'number' ? data.pendingCount : 0);
+      } else if (data.status === 'approved') {
+        setAccessStatus('approved');
+      } else if (data.status === 'rejected') {
+        setAccessStatus('rejected');
+      } else {
+        setAccessStatus('pending');
+      }
+    } catch {
+      setError('Unable to reach server to check approval status.');
+      setAccessStatus(isMasterAdmin ? 'approved' : 'pending');
+    }
+  }, [clerkUser, getToken, isMasterAdmin, userEmail]);
+
+  useEffect(() => {
+    if (loading) return;
+    if (!clerkUser) {
+      setAccessStatus('idle');
+      setPendingRequestsCount(0);
+      return;
+    }
+    if (isMasterAdmin) {
+      setAccessStatus('approved');
+    } else {
+      setAccessStatus('checking');
+    }
+    checkAccess();
+  }, [loading, clerkUser?.id, isMasterAdmin, checkAccess]);
+
+  const logout = async () => {
     setError(null);
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (normalizedEmail !== AUTHORIZED_EMAIL.toLowerCase()) {
-      const msg = `Access Denied: Only ${AUTHORIZED_EMAIL} is authorized to access this dashboard.`;
-      setError(msg);
-      throw new Error(msg);
+    setAccessStatus('idle');
+    setPendingRequestsCount(0);
+    try {
+      await signOut({ redirectUrl: '/' });
+    } catch (err: any) {
+      setError(err?.message || 'Failed to sign out.');
     }
-
-    const validPass = localStorage.getItem(PASS_KEY) || DEFAULT_MASTER_PASS;
-
-    if (pass !== validPass && pass !== DEFAULT_MASTER_PASS) {
-      const msg = 'Incorrect password. If you forgot your password, click "Forgot Password?" to verify via Google OTP.';
-      setError(msg);
-      throw new Error(msg);
-    }
-
-    const appUser: AppUser = {
-      uid: 'sujala-admin-uid-01',
-      email: AUTHORIZED_EMAIL,
-      displayName: 'Sujala Seed Admin',
-      isMasterAdmin: true,
-      avatarColor: 'bg-emerald-600'
-    };
-
-    setUser(appUser);
-    localStorage.setItem(SESSION_KEY, JSON.stringify(appUser));
-  };
-
-  // Generate 6-digit Google Gmail OTP Verification Code
-  const requestGoogleEmailOTP = async (email: string): Promise<{ success: boolean; otp?: string; message: string }> => {
-    setError(null);
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (normalizedEmail !== AUTHORIZED_EMAIL.toLowerCase()) {
-      const msg = `OTP Verification is only permitted for the authorized account (${AUTHORIZED_EMAIL}).`;
-      setError(msg);
-      throw new Error(msg);
-    }
-
-    // Generate random 6-digit secure numeric code
-    const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes expiry
-
-    const otpPayload = {
-      email: normalizedEmail,
-      otp: generatedOtp,
-      expiresAt,
-      timestamp: new Date().toISOString()
-    };
-
-    localStorage.setItem(OTP_STORE_KEY, JSON.stringify(otpPayload));
-
-    console.log(`[Google Gmail OTP Dispatch] Generated 6-digit OTP for ${normalizedEmail}: ${generatedOtp}`);
-
-    return {
-      success: true,
-      otp: generatedOtp,
-      message: `A 6-digit Google OTP security verification code has been dispatched to ${AUTHORIZED_EMAIL}.`
-    };
-  };
-
-  // Verify OTP and reset password
-  const verifyOTPAndResetPassword = async (email: string, enteredOtp: string, newPassword: string): Promise<{ success: boolean; message: string }> => {
-    setError(null);
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (normalizedEmail !== AUTHORIZED_EMAIL.toLowerCase()) {
-      const msg = `Invalid authorized email account.`;
-      setError(msg);
-      throw new Error(msg);
-    }
-
-    if (!newPassword || newPassword.length < 6) {
-      const msg = 'New password must be at least 6 characters long.';
-      setError(msg);
-      throw new Error(msg);
-    }
-
-    const savedOtpDataStr = localStorage.getItem(OTP_STORE_KEY);
-    if (!savedOtpDataStr) {
-      const msg = 'No OTP request found. Please request a new OTP code first.';
-      setError(msg);
-      throw new Error(msg);
-    }
-
-    const savedOtpData = JSON.parse(savedOtpDataStr);
-
-    if (Date.now() > savedOtpData.expiresAt) {
-      localStorage.removeItem(OTP_STORE_KEY);
-      const msg = 'The OTP verification code has expired (valid 10 mins). Please request a new one.';
-      setError(msg);
-      throw new Error(msg);
-    }
-
-    if (savedOtpData.otp.trim() !== enteredOtp.trim()) {
-      const msg = 'Invalid OTP code. Please check your Gmail verification code and try again.';
-      setError(msg);
-      throw new Error(msg);
-    }
-
-    // OTP Verified! Update password
-    localStorage.setItem(PASS_KEY, newPassword);
-    setCurrentPassword(newPassword);
-    localStorage.removeItem(OTP_STORE_KEY);
-
-    return {
-      success: true,
-      message: 'Password reset successfully! You can now sign in with your new password.'
-    };
-  };
-
-  const logout = () => {
-    localStorage.removeItem(SESSION_KEY);
-    setUser(null);
-    setError(null);
   };
 
   return (
@@ -183,17 +176,98 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user,
         loading,
+        clerkEnabled: true,
+        accessStatus,
+        pendingRequestsCount,
         error,
-        currentPassword,
-        clearError,
-        signInWithPassword,
-        requestGoogleEmailOTP,
-        verifyOTPAndResetPassword,
-        logout,
+        clearError: () => setError(null),
+        refreshAccessStatus: checkAccess,
+        getAuthHeaders,
+        logout
       }}
     >
       {children}
     </AuthContext.Provider>
+  );
+};
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const envKey = (import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || '').trim();
+  const [publishableKey, setPublishableKey] = useState<string>(envKey);
+  const [configLoaded, setConfigLoaded] = useState<boolean>(Boolean(envKey));
+
+  useEffect(() => {
+    if (envKey) return;
+    let active = true;
+    fetch('/api/auth/config')
+      .then((res) => (res.ok ? res.json() : { publishableKey: '' }))
+      .then((data) => {
+        if (!active) return;
+        const key = typeof data?.publishableKey === 'string' ? data.publishableKey.trim() : '';
+        if (key && key !== 'MY_CLERK_PUBLISHABLE_KEY') {
+          setPublishableKey(key);
+        }
+      })
+      .catch(() => {
+        // Ignore config fetch failure; login screen will display setup instructions
+      })
+      .finally(() => {
+        if (active) setConfigLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [envKey]);
+
+  const isValidClerkKey =
+    publishableKey.startsWith('pk_test_') || publishableKey.startsWith('pk_live_');
+
+  if (!configLoaded) {
+    return (
+      <AuthContext.Provider
+        value={{
+          user: null,
+          loading: true,
+          clerkEnabled: false,
+          accessStatus: 'idle',
+          pendingRequestsCount: 0,
+          error: null,
+          clearError: () => {},
+          refreshAccessStatus: async () => {},
+          getAuthHeaders: async () => ({}),
+          logout: async () => {}
+        }}
+      >
+        {children}
+      </AuthContext.Provider>
+    );
+  }
+
+  if (!isValidClerkKey) {
+    return (
+      <AuthContext.Provider
+        value={{
+          user: null,
+          loading: false,
+          clerkEnabled: false,
+          accessStatus: 'idle',
+          pendingRequestsCount: 0,
+          error: null,
+          clearError: () => {},
+          refreshAccessStatus: async () => {},
+          getAuthHeaders: async () => ({}),
+          logout: async () => {}
+        }}
+      >
+        {children}
+      </AuthContext.Provider>
+    );
+  }
+
+  return (
+    <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/">
+      <ClerkAuthBridge>{children}</ClerkAuthBridge>
+    </ClerkProvider>
   );
 };
 
@@ -204,4 +278,3 @@ export const useAuth = (): AuthContextType => {
   }
   return context;
 };
-
